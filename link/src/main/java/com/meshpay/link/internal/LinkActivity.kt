@@ -22,9 +22,10 @@ import android.webkit.WebViewClient
 import android.widget.FrameLayout
 import androidx.activity.ComponentActivity
 import androidx.activity.OnBackPressedCallback
+import androidx.activity.SystemBarStyle
+import androidx.activity.enableEdgeToEdge
 import androidx.core.content.IntentCompat
 import androidx.core.view.ViewCompat
-import androidx.core.view.WindowCompat
 import androidx.core.view.WindowInsetsCompat
 import androidx.core.view.updateLayoutParams
 import androidx.webkit.JavaScriptReplyProxy
@@ -132,8 +133,16 @@ internal class LinkActivity : ComponentActivity() {
         // light device. Match the theme to the native one, before the window and WebView exist.
         setTheme(activityTheme(dark))
 
-        WindowCompat.setDecorFitsSystemWindows(window, false)
-        WindowCompat.getInsetsController(window, window.decorView).isAppearanceLightStatusBars = !dark
+        // Transparent status and navigation bars over the root background, with icons that
+        // contrast with it. Without this, Android 14 and older paint the bars in the theme's
+        // `statusBarColor` (`?colorPrimaryDark`), which is blue on many light DeviceDefault themes.
+        val bars =
+            if (dark) {
+                SystemBarStyle.dark(Color.TRANSPARENT)
+            } else {
+                SystemBarStyle.light(Color.TRANSPARENT, Color.TRANSPARENT)
+            }
+        enableEdgeToEdge(statusBarStyle = bars, navigationBarStyle = bars)
 
         root =
             FrameLayout(this).apply {
