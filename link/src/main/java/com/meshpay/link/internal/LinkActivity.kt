@@ -22,9 +22,10 @@ import android.webkit.WebViewClient
 import android.widget.FrameLayout
 import androidx.activity.ComponentActivity
 import androidx.activity.OnBackPressedCallback
+import androidx.activity.SystemBarStyle
+import androidx.activity.enableEdgeToEdge
 import androidx.core.content.IntentCompat
 import androidx.core.view.ViewCompat
-import androidx.core.view.WindowCompat
 import androidx.core.view.WindowInsetsCompat
 import androidx.core.view.updateLayoutParams
 import androidx.webkit.JavaScriptReplyProxy
@@ -132,8 +133,18 @@ internal class LinkActivity : ComponentActivity() {
         // light device. Match the theme to the native one, before the window and WebView exist.
         setTheme(activityTheme(dark))
 
-        WindowCompat.setDecorFitsSystemWindows(window, false)
-        WindowCompat.getInsetsController(window, window.decorView).isAppearanceLightStatusBars = !dark
+        // Transparent status and navigation bars over the root background, with icons that
+        // contrast with it. Without this, Android 14 and older paint the bars in the theme's
+        // `statusBarColor` (`?colorPrimaryDark`), which is blue on many light DeviceDefault themes.
+        // Dark navigation icons need API 26, so API 24–25 back the light-theme navigation bar
+        // with a dark scrim instead.
+        val bars =
+            if (dark) {
+                SystemBarStyle.dark(Color.TRANSPARENT)
+            } else {
+                SystemBarStyle.light(Color.TRANSPARENT, LIGHT_NAV_BAR_FALLBACK_SCRIM)
+            }
+        enableEdgeToEdge(statusBarStyle = bars, navigationBarStyle = bars)
 
         root =
             FrameLayout(this).apply {
@@ -227,7 +238,12 @@ internal class LinkActivity : ComponentActivity() {
 
     private fun applyInsets() {
         ViewCompat.setOnApplyWindowInsetsListener(root) { _, insets ->
-            val bars = insets.getInsets(WindowInsetsCompat.Type.systemBars())
+            // enableEdgeToEdge lets the window draw into display cutouts (Android 9+), so keep
+            // the WebView and close button clear of a side cutout in landscape too.
+            val bars =
+                insets.getInsets(
+                    WindowInsetsCompat.Type.systemBars() or WindowInsetsCompat.Type.displayCutout(),
+                )
             // Edge-to-edge turns off adjustResize on Android 11+, so shrink the
             // WebView above the keyboard ourselves (as react-native-sdk's does).
             val ime = insets.getInsets(WindowInsetsCompat.Type.ime())
@@ -625,6 +641,12 @@ internal class LinkActivity : ComponentActivity() {
 
         /** After a Back that asks a loaded Link to close, a second Back within this window closes it at once. */
         private const val BACK_EXIT_WINDOW_MS: Long = 2_000L
+
+        /**
+         * Navigation bar background in the light theme on API 24–25, which cannot draw dark
+         * navigation icons: the white icons need a dark backing. Same as androidx's default scrim.
+         */
+        private const val LIGHT_NAV_BAR_FALLBACK_SCRIM: Int = 0x801B1B1B.toInt()
 
         fun newIntent(
             context: Context,

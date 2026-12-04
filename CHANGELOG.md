@@ -4,6 +4,15 @@ All notable changes to the Mesh Link Android SDK are documented here.
 Format follows [Keep a Changelog](https://keepachangelog.com/en/1.0.0/).
 This project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
+## 1.0.1
+
+### Changed
+- `LinkTheme.SYSTEM` is sent as `th=system`; Link resolves it.
+- Without a `LinkOptions` theme, the native UI follows the session token's theme, then the device.
+
+### Fixed
+- Link no longer opens dark on a light device when no theme is set.
+
 ## 1.0.0
 
 ### Changed
