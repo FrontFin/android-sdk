@@ -29,6 +29,10 @@ test-vectors/                          link-url.json, navigation.json (shared ac
 - **Shared test vectors** (`test-vectors/`) are copied from the other SDK repos and
   must stay in sync. The URL builder (U1–U7) and navigation policy (N1–N8) are
   pure functions tested against them.
+- **Dependencies are locked and checksummed.** Lockfiles (`*.lockfile`, STRICT)
+  and `gradle/verification-metadata.xml` (sha256) are committed; any version or
+  plugin change must refresh both in the same PR — see "Updating dependencies"
+  in `RELEASE.md`. Never weaken locking or verification to make a build pass.
 - **Pure logic stays pure.** `LinkUrlBuilder`, `Origin`, `NavigationPolicy`,
   `BridgeMessage` take no Android framework types (beyond `org.json`), so they run
   under Robolectric unit tests. WebView/Activity glue lives in `LinkActivity` and

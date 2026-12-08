@@ -142,6 +142,27 @@ jobs:
       - name: Set up Gradle 🐘
         uses: gradle/actions/setup-gradle@0723195856401067f7a2779048b490ace7a47d7c # v5.0.2
 
+      # Before any secret is in the environment: record what this publish resolves
+      # (locked and checksum-verified, as in CI) next to the signed artifact.
+      - name: Record resolved dependencies 📜
+        run: |
+          mkdir -p build
+          ./gradlew -q buildEnvironment link:dependencies > build/resolved-dependencies.txt
+
+      - name: Upload resolved dependencies 📤
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: resolved-dependencies-publish-${{ needs.check-version.outputs.version }}
+          path: |
+            build/resolved-dependencies.txt
+            **/*.lockfile
+            gradle/verification-metadata.xml
+          if-no-files-found: error
+          # "Re-run failed jobs" runs this step again in the same workflow run;
+          # without overwrite the second upload of this name fails.
+          overwrite: true
+          retention-days: 90
+
       # Central Portal, signed in memory (SIGNING_KEY is an ASCII-armored key).
       # MAVEN_USERNAME/MAVEN_PASSWORD are a Central Portal user token with an
       # expiry, never the account password (rotation date in RELEASE.md).
