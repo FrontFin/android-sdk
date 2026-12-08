@@ -158,6 +158,9 @@ jobs:
             **/*.lockfile
             gradle/verification-metadata.xml
           if-no-files-found: error
+          # "Re-run failed jobs" runs this step again in the same workflow run;
+          # without overwrite the second upload of this name fails.
+          overwrite: true
           retention-days: 90
 
       # Central Portal, signed in memory (SIGNING_KEY is an ASCII-armored key).

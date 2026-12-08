@@ -43,7 +43,11 @@ what is committed:
   `STRICT`: a version that differs from the lock, or a configuration with no
   lock state, fails the build.
 - **`gradle/verification-metadata.xml`** pins the sha256 of every artifact and
-  POM. An artifact with a missing or different checksum fails the build.
+  POM. An artifact with a missing or different checksum fails the build. Its
+  only exception is `*-sources.jar` / `*-javadoc.jar`, trusted so Android Studio
+  can download them; nothing in the build consumes them, so add a checksum
+  instead if a build step ever does. (Gradle rewrites this file, so notes about
+  it live here, not in XML comments.)
 - **`gradle/wrapper/gradle-wrapper.properties`** pins the distribution's
   `distributionSha256Sum`; the wrapper jar, `distributionUrl` and the checksum
   are all the same Gradle release.
@@ -53,14 +57,25 @@ dependency or plugin), refresh both and commit them with the change:
 
 ```bash
 ./gradlew dependencies buildEnvironment :link:dependencies :link:buildEnvironment :example:dependencies :example:buildEnvironment --write-locks
-./gradlew --write-verification-metadata sha256 link:ktlintCheck link:detekt link:apiCheck link:lintRelease link:jacocoCoverageVerification link:assembleRelease :example:assembleDebug link:publishToMavenLocal -PRELEASE_SIGNING_ENABLED=false
+./gradlew --write-verification-metadata sha256 dependencies buildEnvironment :link:dependencies :link:buildEnvironment :example:dependencies :example:buildEnvironment link:ktlintCheck link:detekt link:apiCheck link:lintRelease link:jacocoCoverageVerification link:assembleRelease link:assembleDebugAndroidTest :example:assembleDebug link:publishToMavenLocal -PRELEASE_SIGNING_ENABLED=false
 ```
+
+The dependency reports are part of the second command on purpose: some
+artifacts (the androidTest dependencies, for example) are only downloaded when
+every configuration is resolved, and a missing checksum fails the build later.
 
 Then review the diff: every new or changed checksum is a new artifact entering
 the build. Platform-specific artifacts are recorded only for the platform that
 ran the command — when the Android Gradle Plugin version changes, add the
 `aapt2-<version>-linux.jar` (CI) and `-windows.jar` checksums by hand from
 `https://dl.google.com/android/maven2/com/android/tools/build/aapt2/<version>/<file>.sha256`.
+
+`dependency-submission.yml` applies Gradle's
+`org.gradle:github-dependency-graph-gradle-plugin` from an init script, so its
+checksum is in the file too. When `gradle/actions` is bumped and injects a new
+plugin version, record it with an init script that puts
+`org.gradle:github-dependency-graph-gradle-plugin:<version>` on the
+`initscript` classpath and `./gradlew --init-script <file> --write-verification-metadata sha256 help`.
 
 To change Gradle itself, regenerate the wrapper with the official checksum from
 <https://gradle.org/release-checksums/>:

@@ -57,10 +57,10 @@ jobs:
       - name: Assemble release AAR 📦
         run: ./gradlew link:assembleRelease
 
-      # The build above resolves only what the committed lockfile allow (STRICT
+      # The build above resolves only what the committed lockfiles allow (STRICT
       # dependency locking) and only artifacts whose sha256 matches
       # gradle/verification-metadata.xml. Keep a record of exactly that: the
-      # lockfile, the checksums and the resolved dependency trees.
+      # lockfiles, the checksums and the resolved dependency trees.
       - name: Record resolved dependencies 📜
         run: |
           mkdir -p build
@@ -75,3 +75,6 @@ jobs:
             **/*.lockfile
             gradle/verification-metadata.xml
           if-no-files-found: error
+          # "Re-run failed jobs" runs this step again in the same workflow run;
+          # without overwrite the second upload of this name fails.
+          overwrite: true
