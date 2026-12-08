@@ -64,6 +64,13 @@ The dependency reports are part of the second command on purpose: some
 artifacts (the androidTest dependencies, for example) are only downloaded when
 every configuration is resolved, and a missing checksum fails the build later.
 
+Run the second command with an empty Gradle home
+(`GRADLE_USER_HOME=$(mktemp -d) ./gradlew …`; if it can't find JDK 17, add
+`-Porg.gradle.java.installations.paths=<jdk-17-home>`). A warm
+`~/.gradle` cache can hold a dependency's `.pom` without its `.module`, so
+Gradle never fetches the `.module` and records no checksum for it, while CI's
+empty cache does fetch it and fails verification.
+
 Then review the diff: every new or changed checksum is a new artifact entering
 the build. Platform-specific artifacts are recorded only for the platform that
 ran the command — when the Android Gradle Plugin version changes, add the
