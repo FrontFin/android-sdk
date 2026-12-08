@@ -1,0 +1,47 @@
+# Submits the resolved Gradle dependency graph (plugins and transitive
+# dependencies included) to GitHub on every push to main, so Dependabot security
+# alerts and the dependency graph cover what com.meshpay:link is actually built
+# from, not only the direct versions in gradle/libs.versions.toml.
+name: Dependency submission
+
+on:
+  push:
+    branches: [main]
+  workflow_dispatch:
+
+concurrency:
+  group: dependency-submission-${{ github.ref }}
+  cancel-in-progress: true
+
+permissions:
+  contents: read
+
+jobs:
+  submit:
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    if: github.ref == 'refs/heads/main'
+    permissions:
+      # Required by the dependency submission API.
+      contents: write
+    steps:
+      - name: Checkout 🛎️
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+
+      - name: Set up JDK 21 ☕
+        uses: actions/setup-java@d1374f8ac74474200d16ef8ecee22c7ae7a51880 # v6.3.0
+        with:
+          distribution: temurin
+          java-version: '21'
+
+      - name: Set up Android SDK 🤖
+        uses: android-actions/setup-android@be39fa834029ff78f1a44aa3bb0819b8fc2bd8fd # v4.0.4
+        with:
+          packages: platform-tools
+
+      # Kotlin's *DependenciesMetadata configurations are IDE-only and unlocked
+      # (see build.gradle.kts); one of them cannot resolve project(":link").
+      - name: Submit dependency graph 🕸️
+        uses: gradle/actions/dependency-submission@0723195856401067f7a2779048b490ace7a47d7c # v5.0.2
+        with:
+          dependency-graph-exclude-configurations: '.*DependenciesMetadata'

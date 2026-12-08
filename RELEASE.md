@@ -32,6 +32,49 @@ On merge, [`release.yml`](.github/workflows/release.yml) does the rest:
   which step failed) to Slack through the `chat.postMessage` API. A Slack
   failure never turns the release red; the run summary says whether it posted.
 
+## Updating dependencies
+
+Every build — CI, the Maven Central publish and local builds — resolves only
+what is committed:
+
+- **Lockfiles** (`gradle.lockfile`, `buildscript-gradle.lockfile`,
+  `settings-gradle.lockfile`, in the root and each module) pin every resolved
+  version, transitive dependencies and the plugin classpath included. Locking is
+  `STRICT`: a version that differs from the lock, or a configuration with no
+  lock state, fails the build.
+- **`gradle/verification-metadata.xml`** pins the sha256 of every artifact and
+  POM. An artifact with a missing or different checksum fails the build.
+- **`gradle/wrapper/gradle-wrapper.properties`** pins the distribution's
+  `distributionSha256Sum`; the wrapper jar, `distributionUrl` and the checksum
+  are all the same Gradle release.
+
+After changing a version in `gradle/libs.versions.toml` (or adding a
+dependency or plugin), refresh both and commit them with the change:
+
+```bash
+./gradlew dependencies buildEnvironment :link:dependencies :link:buildEnvironment :example:dependencies :example:buildEnvironment --write-locks
+./gradlew --write-verification-metadata sha256 link:ktlintCheck link:detekt link:apiCheck link:lintRelease link:jacocoCoverageVerification link:assembleRelease :example:assembleDebug link:publishToMavenLocal -PRELEASE_SIGNING_ENABLED=false
+```
+
+Then review the diff: every new or changed checksum is a new artifact entering
+the build. Platform-specific artifacts are recorded only for the platform that
+ran the command — when the Android Gradle Plugin version changes, add the
+`aapt2-<version>-linux.jar` (CI) and `-windows.jar` checksums by hand from
+`https://dl.google.com/android/maven2/com/android/tools/build/aapt2/<version>/<file>.sha256`.
+
+To change Gradle itself, regenerate the wrapper with the official checksum from
+<https://gradle.org/release-checksums/>:
+
+```bash
+./gradlew wrapper --gradle-version <version> --distribution-type bin --gradle-distribution-sha256-sum <sha256>
+```
+
+Each CI and publish run uploads the lockfiles, the checksums and the resolved
+dependency trees as a `resolved-dependencies-*` artifact.
+[`dependency-submission.yml`](.github/workflows/dependency-submission.yml)
+submits the resolved graph to GitHub on every push to `main`, which feeds
+Dependabot security alerts.
+
 ## Secrets and variables
 
 | Name | Kind | Where | Used for |
