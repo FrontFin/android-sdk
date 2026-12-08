@@ -53,43 +53,64 @@ what is committed:
   are all the same Gradle release.
 
 After changing a version in `gradle/libs.versions.toml` (or adding a
-dependency or plugin), refresh both and commit them with the change:
+dependency or plugin), refresh the locks and the checksums in **one**
+invocation, with an empty Gradle home, and commit both with the change:
 
 ```bash
-./gradlew dependencies buildEnvironment :link:dependencies :link:buildEnvironment :example:dependencies :example:buildEnvironment --write-locks
-./gradlew --write-verification-metadata sha256 dependencies buildEnvironment :link:dependencies :link:buildEnvironment :example:dependencies :example:buildEnvironment link:ktlintCheck link:detekt link:apiCheck link:lintRelease link:jacocoCoverageVerification link:assembleRelease link:assembleDebugAndroidTest :example:assembleDebug link:publishToMavenLocal -PRELEASE_SIGNING_ENABLED=false
+GRADLE_USER_HOME=$(mktemp -d) ./gradlew --write-locks --write-verification-metadata sha256 dependencies buildEnvironment :link:dependencies :link:buildEnvironment :example:dependencies :example:buildEnvironment link:ktlintCheck link:detekt link:apiCheck link:lintRelease link:jacocoCoverageVerification link:assembleRelease link:assembleDebugAndroidTest :example:assembleDebug link:publishToMavenLocal -PRELEASE_SIGNING_ENABLED=false
 ```
 
-The dependency reports are part of the second command on purpose: some
-artifacts (the androidTest dependencies, for example) are only downloaded when
-every configuration is resolved, and a missing checksum fails the build later.
+Then check the result with neither write flag, as CI does:
 
-Run the second command with an empty Gradle home
-(`GRADLE_USER_HOME=$(mktemp -d) ./gradlew …`; if it can't find JDK 17, add
-`-Porg.gradle.java.installations.paths=<jdk-17-home>`). A warm
-`~/.gradle` cache can hold a dependency's `.pom` without its `.module`, so
-Gradle never fetches the `.module` and records no checksum for it, while CI's
-empty cache does fetch it and fails verification.
+```bash
+./gradlew link:ktlintCheck link:detekt link:apiCheck link:lintRelease link:jacocoCoverageVerification link:assembleRelease link:dependencies
+```
+
+Why it is shaped this way:
+
+- **One invocation.** Gradle resolves the plugin classpath before running any
+  task. Refreshing the locks in a separate, earlier run would check a bumped
+  plugin against the old checksums and fail before the locks are written.
+- **The dependency reports are included** because some artifacts (the
+  androidTest dependencies, for example) are only downloaded when every
+  configuration is resolved; a missing checksum fails the build later.
+- **An empty Gradle home** because a warm `~/.gradle` cache can hold a
+  dependency's `.pom` without its `.module`. Gradle then never fetches the
+  `.module` and records no checksum for it, while CI's empty cache does fetch
+  it and fails verification. If Gradle can't find JDK 17 there, add
+  `-Porg.gradle.java.installations.paths=<jdk-17-home>`.
 
 Then review the diff: every new or changed checksum is a new artifact entering
-the build. Platform-specific artifacts are recorded only for the platform that
-ran the command — when the Android Gradle Plugin version changes, add the
-`aapt2-<version>-linux.jar` (CI) and `-windows.jar` checksums by hand from
-`https://dl.google.com/android/maven2/com/android/tools/build/aapt2/<version>/<file>.sha256`.
+the build.
 
-`dependency-submission.yml` applies Gradle's
+**Platform-specific artifacts.** Gradle records only the platform that ran the
+command. When the Android Gradle Plugin version changes, make sure all three
+`aapt2` classifiers are present, `aapt2-<version>-linux.jar` (CI),
+`-osx.jar` and `-windows.jar`, and add the ones your platform did not generate
+from Google Maven's published checksums:
+`https://dl.google.com/android/maven2/com/android/tools/build/aapt2/<version>/aapt2-<version>-<classifier>.jar.sha256`.
+
+**The dependency-graph plugin.** `dependency-submission.yml` applies Gradle's
 `org.gradle:github-dependency-graph-gradle-plugin` from an init script, so its
 checksum is in the file too. When `gradle/actions` is bumped and injects a new
 plugin version, record it with an init script that puts
 `org.gradle:github-dependency-graph-gradle-plugin:<version>` on the
-`initscript` classpath and `./gradlew --init-script <file> --write-verification-metadata sha256 help`.
+`initscript` classpath and
+`./gradlew --init-script <file> --write-verification-metadata sha256 help`.
 
-To change Gradle itself, regenerate the wrapper with the official checksum from
-<https://gradle.org/release-checksums/>:
+**Gradle itself.** Take the distribution checksum from
+<https://gradle.org/release-checksums/> and run the wrapper task **twice**:
 
 ```bash
 ./gradlew wrapper --gradle-version <version> --distribution-type bin --gradle-distribution-sha256-sum <sha256>
+./gradlew wrapper --gradle-version <version> --distribution-type bin --gradle-distribution-sha256-sum <sha256>
 ```
+
+The first run is executed by the old Gradle: it updates
+`gradle-wrapper.properties` but writes the old version's jar and scripts. The
+second run uses the new distribution and regenerates `gradle-wrapper.jar`,
+`gradlew` and `gradlew.bat` from it. Check that the jar's sha256 matches the
+new version's "Wrapper JAR" checksum on the same page.
 
 Each CI and publish run uploads the lockfiles, the checksums and the resolved
 dependency trees as a `resolved-dependencies-*` artifact.
