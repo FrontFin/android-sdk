@@ -17,6 +17,7 @@ import androidx.compose.foundation.text.KeyboardOptions
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material3.Button
 import androidx.compose.material3.ButtonDefaults
+import androidx.compose.material3.CenterAlignedTopAppBar
 import androidx.compose.material3.DropdownMenuItem
 import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.ExposedDropdownMenuBox
@@ -27,7 +28,6 @@ import androidx.compose.material3.OutlinedTextField
 import androidx.compose.material3.OutlinedTextFieldDefaults
 import androidx.compose.material3.Scaffold
 import androidx.compose.material3.Text
-import androidx.compose.material3.TopAppBar
 import androidx.compose.material3.darkColorScheme
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
@@ -52,7 +52,7 @@ import com.meshpay.link.LinkResult
 import com.meshpay.link.LinkTheme
 
 /** The Mesh wordmark yellow — the single brand accent in the example app. */
-private val MeshYellow = Color(0xFFF8FF4D)
+private val MeshYellow = Color(0xFFF9FF4D)
 private val Background = Color(0xFF0E0D0D)
 private val Surface = Color(0xFF1B1A1A)
 
@@ -96,7 +96,7 @@ private fun LinkDemoScreen() {
     val launcher = rememberLauncherForActivityResult(LinkContract()) { result = it }
 
     Scaffold(
-        topBar = { TopAppBar(title = { Text("Mesh Link Android") }) },
+        topBar = { CenterAlignedTopAppBar(title = { Text("Mesh Link Android") }) },
     ) { insets ->
         Column(
             modifier = Modifier
