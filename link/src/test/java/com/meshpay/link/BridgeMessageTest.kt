@@ -208,6 +208,9 @@ class BridgeMessageTest {
                 """{"address":"a","message":"m","signedMessageHash":"s","timeStamp":1,"isVerified":false}""",
                 """{"address":"a","message":"m","signedMessageHash":"s","timeStamp":1,"isVerified":"true"}""",
                 """{"address":"a","message":"m","signedMessageHash":null,"timeStamp":1,"isVerified":true}""",
+                """{"address":"","message":"m","signedMessageHash":"s","timeStamp":1,"isVerified":true}""",
+                """{"address":"a","message":"","signedMessageHash":"s","timeStamp":1,"isVerified":true}""",
+                """{"address":"a","message":"m","signedMessageHash":"","timeStamp":1,"isVerified":true}""",
             )
         broken.forEach { json ->
             val exit =

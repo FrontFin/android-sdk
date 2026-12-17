@@ -8,23 +8,36 @@ import com.meshpay.link.LinkLoad
  * Bridges [com.meshpay.link.LinkHandle.close] to the running [LinkActivity], and
  * hands the `onLoad` callback of [com.meshpay.link.LinkContract] to the
  * [LinkActivity] it launches. At most one session is active at a time, so a
- * single slot is enough for each.
+ * single slot is enough for the closer.
  */
 internal object ActiveSession {
     private val mainHandler = Handler(Looper.getMainLooper())
 
-    @Volatile
-    private var pendingOnLoad: ((LinkLoad) -> Unit)? = null
+    /**
+     * `onLoad` callbacks by launch ID. Two launches can both reach `createIntent`
+     * before either Activity starts (a fast double tap), so each callback is keyed
+     * by an ID its Intent carries, never by "the next session".
+     */
+    private val pendingOnLoad = sortedMapOf<Long, (LinkLoad) -> Unit>()
+    private var nextLaunchId = 1L
 
-    /** Set by `LinkContract.createIntent` for the next session; `null` clears an older one. */
-    fun offerOnLoad(onLoad: ((LinkLoad) -> Unit)?) {
-        pendingOnLoad = onLoad
+    /** Stores [onLoad] for one launch and returns the ID to put in its Intent. */
+    @Synchronized
+    fun offerOnLoad(onLoad: (LinkLoad) -> Unit): Long {
+        val id = nextLaunchId++
+        pendingOnLoad[id] = onLoad
+        return id
     }
 
-    /** Taken once by the next [LinkActivity], so it never reaches a later session. */
-    fun takeOnLoad(): ((LinkLoad) -> Unit)? {
-        val onLoad = pendingOnLoad
-        pendingOnLoad = null
+    /**
+     * Takes the callback for launch [id], once. Launches start in order, so
+     * callbacks of older launches whose Activity never started are dropped too
+     * instead of being held for good.
+     */
+    @Synchronized
+    fun takeOnLoad(id: Long): ((LinkLoad) -> Unit)? {
+        val onLoad = pendingOnLoad[id]
+        pendingOnLoad.headMap(id + 1).clear()
         return onLoad
     }
 

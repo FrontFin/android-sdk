@@ -71,6 +71,23 @@ class LinkActivityOutcomeTest {
     }
 
     @Test
+    fun `two launches created before either starts each get their own onLoad`() {
+        val first = mutableListOf<LinkLoad>()
+        val second = mutableListOf<LinkLoad>()
+        // A double tap: both Intents exist before either Activity is created.
+        val firstIntent = LinkContract { first += it }.createIntent(context, LinkConfiguration("tok", "cid"))
+        val secondIntent = LinkContract { second += it }.createIntent(context, LinkConfiguration("tok", "cid"))
+        val firstActivity = Robolectric.buildActivity(LinkActivity::class.java, firstIntent).setup().get()
+        val secondActivity = Robolectric.buildActivity(LinkActivity::class.java, secondIntent).setup().get()
+
+        postFromLink(secondActivity, """{"type":"loaded","payload":{"mode":"backup","tier":2}}""")
+        postFromLink(firstActivity, """{"type":"loaded"}""")
+
+        assertEquals(listOf(LinkLoad(LinkLoadMode.NORMAL, 1)), first)
+        assertEquals(listOf(LinkLoad(LinkLoadMode.BACKUP, 2)), second)
+    }
+
+    @Test
     fun `onLoad does not fire when Link never loads`() {
         val loads = mutableListOf<LinkLoad>()
         val activity = launch(LinkContract { loads += it })

@@ -59,11 +59,11 @@ private fun parseExit(payload: JSONObject?): LinkResult.Exit {
     )
 }
 
-/** Kept only when all five fields are present and well typed; otherwise dropped whole. */
+/** Kept only when all five fields are present, non-empty and well typed; otherwise dropped whole. */
 private fun parseVerifyResult(json: JSONObject?): LinkVerifyResult? {
     if (json == null || json.opt("isVerified") != true) return null
     val (address, message, signedMessageHash) =
-        listOf("address", "message", "signedMessageHash").map { json.opt(it) as? String ?: return null }
+        listOf("address", "message", "signedMessageHash").map { json.nonEmptyString(it) ?: return null }
     val timeStamp = (json.opt("timeStamp") as? Number)?.toEpochMillis() ?: return null
     return LinkVerifyResult(address, message, signedMessageHash, timeStamp, true)
 }

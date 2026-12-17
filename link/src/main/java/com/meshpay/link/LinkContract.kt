@@ -55,9 +55,10 @@ public class LinkContract : ActivityResultContract<LinkConfiguration, LinkResult
         input: LinkConfiguration,
     ): Intent {
         // A function can't travel in an Intent. LinkActivity runs in this process,
-        // so it takes the callback from here when it starts.
-        ActiveSession.offerOnLoad(onLoad)
-        return LinkActivity.newIntent(context, input)
+        // so the Intent carries a launch ID and the Activity takes the callback by it.
+        val intent = LinkActivity.newIntent(context, input)
+        onLoad?.let { intent.putExtra(LinkActivity.EXTRA_LOAD_ID, ActiveSession.offerOnLoad(it)) }
+        return intent
     }
 
     override fun parseResult(

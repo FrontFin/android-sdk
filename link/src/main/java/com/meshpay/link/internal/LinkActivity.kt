@@ -92,8 +92,8 @@ internal class LinkActivity : ComponentActivity() {
     @SuppressLint("SetJavaScriptEnabled")
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
-        // Taken first, so an early return below never leaves it for a later session.
-        onLoad = ActiveSession.takeOnLoad()
+        // Taken first, so an early return below never leaves it behind.
+        if (intent.hasExtra(EXTRA_LOAD_ID)) onLoad = ActiveSession.takeOnLoad(intent.getLongExtra(EXTRA_LOAD_ID, 0L))
 
         // A recreation with saved state means process death (config changes are
         // handled in the manifest, so they never land here). The token is
@@ -649,6 +649,9 @@ internal class LinkActivity : ComponentActivity() {
     internal companion object {
         const val EXTRA_CONFIG = "com.meshpay.link.CONFIG"
         const val EXTRA_RESULT = "com.meshpay.link.RESULT"
+
+        /** The launch ID of the host's `onLoad` callback, held in [ActiveSession]. */
+        const val EXTRA_LOAD_ID = "com.meshpay.link.LOAD_ID"
 
         /** After a Back that asks a loaded Link to close, a second Back within this window closes it at once. */
         private const val BACK_EXIT_WINDOW_MS: Long = 2_000L

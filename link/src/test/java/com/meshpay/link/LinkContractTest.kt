@@ -7,8 +7,10 @@ import androidx.test.core.app.ApplicationProvider
 import com.meshpay.link.internal.ActiveSession
 import com.meshpay.link.internal.LinkActivity
 import org.junit.Assert.assertEquals
+import org.junit.Assert.assertFalse
 import org.junit.Assert.assertNull
 import org.junit.Assert.assertSame
+import org.junit.Assert.assertTrue
 import org.junit.Test
 import org.junit.runner.RunWith
 import org.robolectric.RobolectricTestRunner
@@ -27,18 +29,38 @@ class LinkContractTest {
     }
 
     @Test
-    fun `createIntent hands the onLoad callback to the next session only`() {
-        val onLoad: (LinkLoad) -> Unit = {}
-        LinkContract(onLoad).createIntent(context, LinkConfiguration("tok", "cid"))
-        assertSame(onLoad, ActiveSession.takeOnLoad())
-        assertNull(ActiveSession.takeOnLoad())
+    fun `each launch carries the ID of its own onLoad callback, taken once`() {
+        val first: (LinkLoad) -> Unit = {}
+        val second: (LinkLoad) -> Unit = {}
+        // Both launches are created before either Activity starts (a double tap).
+        val firstId = loadId(LinkContract(first).createIntent(context, LinkConfiguration("tok", "cid")))
+        val secondId = loadId(LinkContract(second).createIntent(context, LinkConfiguration("tok", "cid")))
+
+        assertSame(first, ActiveSession.takeOnLoad(firstId))
+        assertSame(second, ActiveSession.takeOnLoad(secondId))
+        assertNull(ActiveSession.takeOnLoad(firstId))
+        assertNull(ActiveSession.takeOnLoad(secondId))
     }
 
     @Test
-    fun `a contract without onLoad clears a callback left by an earlier launch`() {
-        LinkContract {}.createIntent(context, LinkConfiguration("tok", "cid"))
-        LinkContract().createIntent(context, LinkConfiguration("tok", "cid"))
-        assertNull(ActiveSession.takeOnLoad())
+    fun `taking a launch's callback drops older ones whose Activity never started`() {
+        val staleId = loadId(LinkContract {}.createIntent(context, LinkConfiguration("tok", "cid")))
+        val id = loadId(LinkContract {}.createIntent(context, LinkConfiguration("tok", "cid")))
+
+        ActiveSession.takeOnLoad(id)
+
+        assertNull(ActiveSession.takeOnLoad(staleId))
+    }
+
+    @Test
+    fun `a contract without onLoad puts no launch ID in the Intent`() {
+        val intent = LinkContract().createIntent(context, LinkConfiguration("tok", "cid"))
+        assertFalse(intent.hasExtra(LinkActivity.EXTRA_LOAD_ID))
+    }
+
+    private fun loadId(intent: Intent): Long {
+        assertTrue(intent.hasExtra(LinkActivity.EXTRA_LOAD_ID))
+        return intent.getLongExtra(LinkActivity.EXTRA_LOAD_ID, 0L)
     }
 
     @Test
