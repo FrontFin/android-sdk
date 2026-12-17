@@ -113,7 +113,11 @@ jobs:
       - name: Instrumented tests 🧪
         run: ./gradlew link:connectedAndroidTest
 
-      - name: Upload test reports + emulator log 📄
+      - name: Dump logcat 📜
+        if: failure()
+        run: adb logcat -d > logcat.txt || true
+
+      - name: Upload test reports, emulator log + logcat 📄
         if: failure()
         uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4.6.2
         with:
@@ -121,3 +125,4 @@ jobs:
           path: |
             link/build/reports/androidTests/
             emulator.log
+            logcat.txt
