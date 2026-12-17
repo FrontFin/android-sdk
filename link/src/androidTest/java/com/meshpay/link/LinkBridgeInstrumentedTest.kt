@@ -8,7 +8,6 @@ import androidx.test.platform.app.InstrumentationRegistry
 import androidx.webkit.WebViewFeature
 import com.meshpay.link.StubLink.LINK_ORIGIN
 import com.meshpay.link.StubLink.OTHER_ORIGIN
-import com.meshpay.link.internal.LinkActivity
 import org.junit.After
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertTrue
@@ -16,6 +15,7 @@ import org.junit.Before
 import org.junit.Test
 import org.junit.runner.RunWith
 import java.util.concurrent.CopyOnWriteArrayList
+import java.util.concurrent.TimeUnit
 
 /**
  * The Link bridge in a real WebView, through `WebViewCompat.addWebMessageListener`
@@ -25,8 +25,6 @@ import java.util.concurrent.CopyOnWriteArrayList
 @RunWith(AndroidJUnit4::class)
 @LargeTest
 class LinkBridgeInstrumentedTest {
-    private val context = InstrumentationRegistry.getInstrumentation().targetContext
-
     /** Each `onLoad` call, and whether it ran on the main thread. */
     private val loads = CopyOnWriteArrayList<Pair<LinkLoad, Boolean>>()
     private val contract = LinkContract { loads += it to (Looper.myLooper() == Looper.getMainLooper()) }
@@ -44,6 +42,8 @@ class LinkBridgeInstrumentedTest {
     @After
     fun tearDown() {
         StubLink.reset()
+        LinkTestHostActivity.contract = null
+        LinkTestHostActivity.results.clear()
     }
 
     @Test
@@ -165,22 +165,20 @@ class LinkBridgeInstrumentedTest {
 
     // --- Helpers -------------------------------------------------------------
 
-    /** Opens Link on a stub page that runs [script], and returns the session's result. */
+    /**
+     * Opens Link from [LinkTestHostActivity] through the Activity Result API, as an
+     * app does, on a stub page that runs [script], and returns the session's result.
+     */
     private fun openLink(
         script: String,
         extraPages: Map<String, String> = emptyMap(),
         body: String = "",
     ): LinkResult {
         StubLink.serve(mapOf("$LINK_ORIGIN/" to StubLink.page(script, body)) + extraPages)
-        val intent = contract.createIntent(context, LinkConfiguration("tok", "cid"))
-        return ActivityScenario.launchActivityForResult<LinkActivity>(intent).use { scenario ->
-            // Waits for LinkActivity to finish. ActivityScenario hands the result
-            // over without the app's class loader, which the framework sets for a
-            // real host Activity, so set it before parsing like the host would.
-            val result = scenario.result
-            val data = result.resultData?.apply { setExtrasClassLoader(LinkResult::class.java.classLoader) }
-            assertTrue("no LinkResult in the result", data?.hasExtra(LinkActivity.EXTRA_RESULT) == true)
-            contract.parseResult(result.resultCode, data)
+        LinkTestHostActivity.contract = contract
+        return ActivityScenario.launch(LinkTestHostActivity::class.java).use { scenario ->
+            scenario.onActivity { it.launcher.launch(LinkConfiguration("tok", "cid")) }
+            checkNotNull(LinkTestHostActivity.results.poll(RESULT_TIMEOUT_S, TimeUnit.SECONDS)) { "no LinkResult" }
         }
     }
 
@@ -216,5 +214,10 @@ class LinkBridgeInstrumentedTest {
             extraPages = mapOf(frameUrl to frame),
             body = "<iframe src=\"$frameUrl\"></iframe>",
         )
+    }
+
+    private companion object {
+        /** Longer than the SDK's 15 s load timeout, so a stub page that never loads fails as a load timeout. */
+        const val RESULT_TIMEOUT_S = 30L
     }
 }
