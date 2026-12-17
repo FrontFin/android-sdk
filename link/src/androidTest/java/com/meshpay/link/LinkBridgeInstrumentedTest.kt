@@ -174,8 +174,13 @@ class LinkBridgeInstrumentedTest {
         StubLink.serve(mapOf("$LINK_ORIGIN/" to StubLink.page(script, body)) + extraPages)
         val intent = contract.createIntent(context, LinkConfiguration("tok", "cid"))
         return ActivityScenario.launchActivityForResult<LinkActivity>(intent).use { scenario ->
-            // Waits for LinkActivity to finish.
-            checkNotNull(LinkActivity.resultFrom(scenario.result.resultData)) { "no LinkResult" }
+            // Waits for LinkActivity to finish. ActivityScenario hands the result
+            // over without the app's class loader, which the framework sets for a
+            // real host Activity, so set it before parsing like the host would.
+            val result = scenario.result
+            val data = result.resultData?.apply { setExtrasClassLoader(LinkResult::class.java.classLoader) }
+            assertTrue("no LinkResult in the result", data?.hasExtra(LinkActivity.EXTRA_RESULT) == true)
+            contract.parseResult(result.resultCode, data)
         }
     }
 
