@@ -59,10 +59,13 @@ jobs:
 
   # The bridge in a real WebView (link/src/androidTest): a stub Link page posts
   # Link's messages through WebViewCompat.addWebMessageListener. One API level,
-  # x86_64 with KVM, to stay fast.
+  # x86_64 with KVM, to stay fast. The emulator is started by hand: the repo
+  # allows only GitHub-owned, verified and setup-android actions.
   instrumented-tests:
     runs-on: ubuntu-latest
     timeout-minutes: 30
+    env:
+      SYSTEM_IMAGE: system-images;android-34;google_apis;x86_64
     steps:
       - name: Checkout 🛎️
         uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
@@ -73,10 +76,10 @@ jobs:
           distribution: temurin
           java-version: '21'
 
-      - name: Set up Android SDK 🤖
+      - name: Set up Android SDK + emulator 🤖
         uses: android-actions/setup-android@be39fa834029ff78f1a44aa3bb0819b8fc2bd8fd # v4.0.4
         with:
-          packages: platform-tools
+          packages: platform-tools emulator ${{ env.SYSTEM_IMAGE }}
 
       - name: Set up Gradle 🐘
         uses: gradle/actions/setup-gradle@0723195856401067f7a2779048b490ace7a47d7c # v5.0.2
@@ -87,23 +90,34 @@ jobs:
           sudo udevadm control --reload-rules
           sudo udevadm trigger --name-match=kvm
 
-      # Build the APKs before the emulator boots, so its timeout covers only the tests.
+      - name: Start the emulator 📱
+        run: |
+          echo no | avdmanager create avd --force --name test --package "$SYSTEM_IMAGE"
+          nohup "$ANDROID_HOME/emulator/emulator" -avd test -no-window -no-snapshot -no-audio \
+            -no-boot-anim -gpu swiftshader_indirect -camera-back none > emulator.log 2>&1 &
+
+      # Build while the emulator boots.
       - name: Build test APKs 📦
         run: ./gradlew link:assembleDebugAndroidTest
 
-      - name: Instrumented tests on an emulator 📱
-        uses: reactivecircus/android-emulator-runner@a421e43855164a8197daf9d8d40fe71c6996bb0d # v2.38.0
-        with:
-          api-level: 34
-          target: google_apis
-          arch: x86_64
-          disable-animations: true
-          emulator-options: -no-window -gpu swiftshader_indirect -noaudio -no-boot-anim -camera-back none
-          script: ./gradlew link:connectedAndroidTest
+      - name: Wait for the emulator to boot ⏳
+        timeout-minutes: 10
+        run: |
+          adb wait-for-device
+          until [ "$(adb shell getprop sys.boot_completed | tr -d '\r')" = "1" ]; do sleep 2; done
+          adb shell settings put global window_animation_scale 0
+          adb shell settings put global transition_animation_scale 0
+          adb shell settings put global animator_duration_scale 0
+          adb shell input keyevent 82
 
-      - name: Upload test reports 📄
+      - name: Instrumented tests 🧪
+        run: ./gradlew link:connectedAndroidTest
+
+      - name: Upload test reports + emulator log 📄
         if: failure()
         uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4.6.2
         with:
           name: instrumented-test-reports
-          path: link/build/reports/androidTests/
+          path: |
+            link/build/reports/androidTests/
+            emulator.log
