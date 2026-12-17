@@ -10,7 +10,7 @@ This project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.htm
 - `LinkResult.Exit` has `outcome`, `flow`, `step`, `failureReason`, `transferId` and `verifyResult`, read from Link's `close` message. Each is `null` when Link does not send it (older Link builds, or a session the SDK closed itself). `LinkResult.Exit(status)` still works.
 - `outcome`, `flow` and `failureReason` are plain strings, so a new value from Link is passed through. Known values are in `LinkExitOutcome`, `LinkFlow` and `LinkFailureReason` (`.` in a code becomes `_` in the constant name).
 - `LinkVerifyResult`: the wallet proof on `verified`.
-- `LinkContract(onLoad)`: called once per session with `LinkLoad(mode, tier)` when Link has loaded. An older Link reads as `normal` / `1`.
+- `LinkContract(onLoad)`: called once per session with `LinkLoad(mode, tier)` when Link has loaded. An older Link reads as `normal` / `1`. Dropped, never kept or called, if the host Activity is destroyed while Link is open.
 - README: never credit funds from an SDK result; use webhooks.
 
 ## 1.0.1

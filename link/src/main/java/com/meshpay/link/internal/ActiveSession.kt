@@ -2,6 +2,8 @@ package com.meshpay.link.internal
 
 import android.os.Handler
 import android.os.Looper
+import androidx.lifecycle.Lifecycle
+import androidx.lifecycle.LifecycleEventObserver
 import com.meshpay.link.LinkLoad
 
 /**
@@ -17,28 +19,63 @@ internal object ActiveSession {
      * `onLoad` callbacks by launch ID. Two launches can both reach `createIntent`
      * before either Activity starts (a fast double tap), so each callback is keyed
      * by an ID its Intent carries, never by "the next session".
+     *
+     * The callback usually captures the host, so it is held here, and only here,
+     * until the first of: Link loads, the session ends, or the host is destroyed.
+     * [LinkActivity] keeps only the ID.
      */
-    private val pendingOnLoad = sortedMapOf<Long, (LinkLoad) -> Unit>()
+    private val pendingOnLoad = sortedMapOf<Long, PendingOnLoad>()
     private var nextLaunchId = 1L
 
-    /** Stores [onLoad] for one launch and returns the ID to put in its Intent. */
+    private class PendingOnLoad(
+        val onLoad: (LinkLoad) -> Unit,
+        val release: () -> Unit,
+    ) {
+        /** Whether this launch's [LinkActivity] has started. */
+        var started = false
+    }
+
+    /**
+     * Stores [onLoad] for one launch and returns the ID to put in its Intent.
+     * When [host] is destroyed (including a configuration change) the callback
+     * is dropped: it never runs on a destroyed host or keeps it in memory. Call on
+     * the main thread, as `createIntent` is.
+     */
     @Synchronized
-    fun offerOnLoad(onLoad: (LinkLoad) -> Unit): Long {
+    fun offerOnLoad(
+        onLoad: (LinkLoad) -> Unit,
+        host: Lifecycle?,
+    ): Long {
         val id = nextLaunchId++
-        pendingOnLoad[id] = onLoad
+        if (host?.currentState == Lifecycle.State.DESTROYED) return id
+        val observer = LifecycleEventObserver { _, event -> if (event == Lifecycle.Event.ON_DESTROY) dropOnLoad(id) }
+        host?.addObserver(observer)
+        pendingOnLoad[id] = PendingOnLoad(onLoad) { host?.removeObserver(observer) }
         return id
     }
 
     /**
-     * Takes the callback for launch [id], once. Launches start in order, so
-     * callbacks of older launches whose Activity never started are dropped too
-     * instead of being held for good.
+     * Marks launch [id] as started. Launches start in order, so callbacks of
+     * older launches whose Activity never started are dropped instead of held.
      */
     @Synchronized
-    fun takeOnLoad(id: Long): ((LinkLoad) -> Unit)? {
-        val onLoad = pendingOnLoad[id]
-        pendingOnLoad.headMap(id + 1).clear()
-        return onLoad
+    fun startOnLoad(id: Long) {
+        pendingOnLoad.headMap(id).filterValues { !it.started }.keys.forEach { dropOnLoad(it) }
+        pendingOnLoad[id]?.started = true
+    }
+
+    /** Takes the callback for launch [id], once. */
+    @Synchronized
+    fun takeOnLoad(id: Long): ((LinkLoad) -> Unit)? =
+        pendingOnLoad.remove(id)?.let {
+            it.release()
+            it.onLoad
+        }
+
+    /** Drops the callback for launch [id], if still held. */
+    @Synchronized
+    fun dropOnLoad(id: Long) {
+        pendingOnLoad.remove(id)?.release()
     }
 
     @Volatile

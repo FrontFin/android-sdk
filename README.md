@@ -159,7 +159,10 @@ has loaded. `load.mode` is `LinkLoadMode.NORMAL` or `LinkLoadMode.BACKUP` (a
 `String`); `load.tier` is `1` or `2`. Link sends `normal` / `1` today; an older
 Link that sends no values reads as `normal` / `1`. It is not called when the
 session ends before Link loads. Link is in front when it fires, so update state,
-not fragments or dialogs.
+not fragments or dialogs. If your Activity is destroyed while Link is open
+(including a configuration change), `onLoad` is dropped: the SDK never calls the
+old instance or keeps it in memory, and the new instance does not get it. The
+`LinkResult` still arrives.
 
 ## Closing from your app
 

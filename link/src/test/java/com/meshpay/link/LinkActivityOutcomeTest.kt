@@ -88,6 +88,36 @@ class LinkActivityOutcomeTest {
     }
 
     @Test
+    fun `onLoad is dropped when the host is destroyed while Link is open`() {
+        val loads = mutableListOf<LinkLoad>()
+        val host = TestHost(context)
+        val intent = LinkContract { loads += it }.createIntent(host, LinkConfiguration("tok", "cid"))
+        val activity = Robolectric.buildActivity(LinkActivity::class.java, intent).setup().get()
+
+        host.destroy() // e.g. "Don't keep activities", or a rotation applied when the host comes back
+        postFromLink(activity, """{"type":"loaded"}""")
+
+        assertEquals(emptyList<LinkLoad>(), loads)
+        assertEquals(0, host.registry.observerCount)
+    }
+
+    @Test
+    fun `the host is no longer watched once the session ends before Link loads`() {
+        val host = TestHost(context)
+        val controller =
+            Robolectric.buildActivity(
+                LinkActivity::class.java,
+                LinkContract {}.createIntent(host, LinkConfiguration("tok", "cid")),
+            )
+        controller.setup()
+        assertEquals(1, host.registry.observerCount)
+
+        controller.destroy()
+
+        assertEquals(0, host.registry.observerCount)
+    }
+
+    @Test
     fun `onLoad does not fire when Link never loads`() {
         val loads = mutableListOf<LinkLoad>()
         val activity = launch(LinkContract { loads += it })

@@ -86,14 +86,16 @@ internal class LinkActivity : ComponentActivity() {
 
     private val closeRequester = { requestClose() }
 
-    /** The host's `onLoad`, from [com.meshpay.link.LinkContract]. Called at most once. */
-    private var onLoad: ((LinkLoad) -> Unit)? = null
+    /** Launch ID of the host's `onLoad` in [ActiveSession]. Cleared once used, so it runs at most once. */
+    private var loadId: Long? = null
 
     @SuppressLint("SetJavaScriptEnabled")
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
-        // Taken first, so an early return below never leaves it behind.
-        if (intent.hasExtra(EXTRA_LOAD_ID)) onLoad = ActiveSession.takeOnLoad(intent.getLongExtra(EXTRA_LOAD_ID, 0L))
+        // Read first, so an early return below still drops it in `onDestroy`.
+        if (intent.hasExtra(EXTRA_LOAD_ID)) {
+            loadId = intent.getLongExtra(EXTRA_LOAD_ID, 0L).also { ActiveSession.startOnLoad(it) }
+        }
 
         // A recreation with saved state means process death (config changes are
         // handled in the manifest, so they never land here). The token is
@@ -335,8 +337,9 @@ internal class LinkActivity : ComponentActivity() {
         closeButton.visibility = View.GONE
         loader.visibility = View.GONE
         // Once per session: Link posts `loaded` again after a reload.
-        val callback = onLoad
-        onLoad = null
+        val id = loadId
+        loadId = null
+        val callback = id?.let { ActiveSession.takeOnLoad(it) }
         if (!done) callback?.invoke(load)
         val view = webView ?: return
         if (!WebViewFeature.isFeatureSupported(WebViewFeature.DOCUMENT_START_SCRIPT)) {
@@ -636,7 +639,8 @@ internal class LinkActivity : ComponentActivity() {
         // becomes a no-op instead of scheduling work on a destroyed Activity.
         done = true
         ActiveSession.unregister(closeRequester)
-        onLoad = null
+        loadId?.let { ActiveSession.dropOnLoad(it) }
+        loadId = null
         // Drops the named timers and every anonymous post (legacy bridge, orphans).
         main.removeCallbacksAndMessages(null)
         webView?.let { destroyWebView(it) }

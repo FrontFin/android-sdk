@@ -3,6 +3,7 @@ package com.meshpay.link
 import android.content.Context
 import android.content.Intent
 import androidx.activity.result.contract.ActivityResultContract
+import androidx.lifecycle.LifecycleOwner
 import com.meshpay.link.internal.ActiveSession
 import com.meshpay.link.internal.LinkActivity
 
@@ -44,7 +45,10 @@ public class LinkContract : ActivityResultContract<LinkConfiguration, LinkResult
      * @param onLoad called once per session, on the main thread, when Link has
      *   loaded. Link is in front then, so your Activity may be stopped: update
      *   state, not the UI's fragments or dialogs. Not called when the session
-     *   ends before Link loads, and not called again after process death.
+     *   ends before Link loads, and not called again after process death. If
+     *   your Activity is destroyed while Link is open (including a configuration
+     *   change), `onLoad` is dropped: neither the old nor the new instance gets
+     *   it. The [LinkResult] still arrives.
      */
     public constructor(onLoad: (LinkLoad) -> Unit) : super() {
         this.onLoad = onLoad
@@ -55,9 +59,14 @@ public class LinkContract : ActivityResultContract<LinkConfiguration, LinkResult
         input: LinkConfiguration,
     ): Intent {
         // A function can't travel in an Intent. LinkActivity runs in this process,
-        // so the Intent carries a launch ID and the Activity takes the callback by it.
+        // so the Intent carries a launch ID and the Activity looks the callback up by
+        // it. The Activity Result API passes the host Activity as `context`: its
+        // lifecycle bounds how long the callback is held.
         val intent = LinkActivity.newIntent(context, input)
-        onLoad?.let { intent.putExtra(LinkActivity.EXTRA_LOAD_ID, ActiveSession.offerOnLoad(it)) }
+        onLoad?.let {
+            val id = ActiveSession.offerOnLoad(it, (context as? LifecycleOwner)?.lifecycle)
+            intent.putExtra(LinkActivity.EXTRA_LOAD_ID, id)
+        }
         return intent
     }
 

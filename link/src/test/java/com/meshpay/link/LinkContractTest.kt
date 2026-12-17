@@ -43,13 +43,54 @@ class LinkContractTest {
     }
 
     @Test
-    fun `taking a launch's callback drops older ones whose Activity never started`() {
+    fun `starting a launch drops older ones whose Activity never started`() {
         val staleId = loadId(LinkContract {}.createIntent(context, LinkConfiguration("tok", "cid")))
         val id = loadId(LinkContract {}.createIntent(context, LinkConfiguration("tok", "cid")))
 
-        ActiveSession.takeOnLoad(id)
+        ActiveSession.startOnLoad(id)
 
         assertNull(ActiveSession.takeOnLoad(staleId))
+        ActiveSession.dropOnLoad(id)
+    }
+
+    @Test
+    fun `a started launch keeps its callback when a later launch starts`() {
+        val first: (LinkLoad) -> Unit = {}
+        val firstId = loadId(LinkContract(first).createIntent(context, LinkConfiguration("tok", "cid")))
+        val secondId = loadId(LinkContract {}.createIntent(context, LinkConfiguration("tok", "cid")))
+
+        ActiveSession.startOnLoad(firstId)
+        ActiveSession.startOnLoad(secondId)
+
+        assertSame(first, ActiveSession.takeOnLoad(firstId))
+        ActiveSession.dropOnLoad(secondId)
+    }
+
+    @Test
+    fun `the callback is dropped when the host is destroyed, and stops watching it once taken`() {
+        val destroyed = TestHost(context)
+        val destroyedId = loadId(LinkContract {}.createIntent(destroyed, LinkConfiguration("tok", "cid")))
+        assertEquals(1, destroyed.registry.observerCount)
+
+        destroyed.destroy()
+
+        assertNull(ActiveSession.takeOnLoad(destroyedId))
+        assertEquals(0, destroyed.registry.observerCount)
+
+        val alive = TestHost(context)
+        val onLoad: (LinkLoad) -> Unit = {}
+        val aliveId = loadId(LinkContract(onLoad).createIntent(alive, LinkConfiguration("tok", "cid")))
+        assertSame(onLoad, ActiveSession.takeOnLoad(aliveId))
+        assertEquals(0, alive.registry.observerCount)
+    }
+
+    @Test
+    fun `a host already destroyed has its callback never held`() {
+        val host = TestHost(context).apply { destroy() }
+        val id = loadId(LinkContract {}.createIntent(host, LinkConfiguration("tok", "cid")))
+
+        assertNull(ActiveSession.takeOnLoad(id))
+        assertEquals(0, host.registry.observerCount)
     }
 
     @Test
