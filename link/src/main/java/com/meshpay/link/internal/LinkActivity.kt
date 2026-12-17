@@ -24,6 +24,7 @@ import androidx.activity.ComponentActivity
 import androidx.activity.OnBackPressedCallback
 import androidx.activity.SystemBarStyle
 import androidx.activity.enableEdgeToEdge
+import androidx.annotation.VisibleForTesting
 import androidx.core.content.IntentCompat
 import androidx.core.view.ViewCompat
 import androidx.core.view.WindowInsetsCompat
@@ -346,6 +347,12 @@ internal class LinkActivity : ComponentActivity() {
 
     private val linkWebViewClient =
         object : WebViewClient() {
+            // `null` (the network) unless a test serves a stub Link page.
+            override fun shouldInterceptRequest(
+                view: WebView,
+                request: WebResourceRequest,
+            ): WebResourceResponse? = requestInterceptor?.invoke(request)
+
             override fun shouldOverrideUrlLoading(
                 view: WebView,
                 request: WebResourceRequest,
@@ -655,6 +662,16 @@ internal class LinkActivity : ComponentActivity() {
          * navigation icons: the white icons need a dark backing. Same as androidx's default scrim.
          */
         private const val LIGHT_NAV_BAR_FALLBACK_SCRIM: Int = 0x801B1B1B.toInt()
+
+        /**
+         * Test-only: answers the WebView's requests in place of the network, so
+         * instrumented tests can serve a stub Link page at the Link origin and
+         * drive the real bridge. Always `null` in production: `internal`, and set
+         * only by this module's tests. Called on a WebView background thread.
+         */
+        @VisibleForTesting
+        @Volatile
+        internal var requestInterceptor: ((WebResourceRequest) -> WebResourceResponse?)? = null
 
         fun newIntent(
             context: Context,
