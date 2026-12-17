@@ -131,7 +131,11 @@ class PublicApiTest {
         assertEquals(exit.hashCode(), LinkResult.Exit(LinkExitStatus.SUCCESS).hashCode())
         assertNotEquals(exit, LinkResult.Exit(LinkExitStatus.CANCELED))
         assertNotEquals(exit, null)
-        assertEquals("Exit(status=SUCCESS)", exit.toString())
+        assertEquals(
+            "Exit(status=SUCCESS, outcome=null, flow=null, step=null, failureReason=null, transferId=null, " +
+                "verifyResult=null)",
+            exit.toString(),
+        )
 
         val error = LinkResult.Error(LinkError(LinkErrorCode.LOAD_TIMEOUT, "timeout"))
         assertEquals(error, error)
@@ -149,6 +153,113 @@ class PublicApiTest {
         val error = LinkResult.Error(LinkError(LinkErrorCode.SESSION_INTERRUPTED, "gone"))
         assertEquals(exit, roundTrip(exit, parcelableCreator<LinkResult.Exit>()))
         assertEquals(error, roundTrip(error, parcelableCreator<LinkResult.Error>()))
+        assertEquals(fullExit, roundTrip(fullExit, parcelableCreator<LinkResult.Exit>()))
+        assertEquals(verify, roundTrip(verify, parcelableCreator<LinkVerifyResult>()))
+    }
+
+    private val verify = LinkVerifyResult("0xabc", "Sign me", "0xsig", 1_734_441_600_000L, true)
+
+    private val fullExit =
+        LinkResult.Exit(LinkExitStatus.SUCCESS, "verified", "verify", "done", null, "tr-1", verify)
+
+    @Test
+    fun `status-only Exit has every outcome field null`() {
+        val exit = LinkResult.Exit(LinkExitStatus.CANCELED)
+        assertEquals(LinkResult.Exit(LinkExitStatus.CANCELED, null, null, null, null, null, null), exit)
+        assertEquals(null, exit.outcome)
+        assertEquals(null, exit.verifyResult)
+    }
+
+    @Test
+    fun `Exit equal by value and differs when any field differs`() {
+        val same = LinkResult.Exit(LinkExitStatus.SUCCESS, "verified", "verify", "done", null, "tr-1", verify)
+        assertEquals(fullExit, same)
+        assertEquals(fullExit.hashCode(), same.hashCode())
+        val variants =
+            listOf(
+                LinkResult.Exit(LinkExitStatus.CANCELED, "verified", "verify", "done", null, "tr-1", verify),
+                LinkResult.Exit(LinkExitStatus.SUCCESS, "pending", "verify", "done", null, "tr-1", verify),
+                LinkResult.Exit(LinkExitStatus.SUCCESS, "verified", "deposit", "done", null, "tr-1", verify),
+                LinkResult.Exit(LinkExitStatus.SUCCESS, "verified", "verify", "x", null, "tr-1", verify),
+                LinkResult.Exit(LinkExitStatus.SUCCESS, "verified", "verify", "done", "X", "tr-1", verify),
+                LinkResult.Exit(LinkExitStatus.SUCCESS, "verified", "verify", "done", null, "tr-2", verify),
+                LinkResult.Exit(LinkExitStatus.SUCCESS, "verified", "verify", "done", null, "tr-1", null),
+            )
+        variants.forEach { assertNotEquals(fullExit, it) }
+    }
+
+    @Test
+    fun `Exit toString names every field and hides the wallet proof`() {
+        val text = fullExit.toString()
+        assertTrue(text.contains("outcome=verified, flow=verify, step=done, failureReason=null, transferId=tr-1"))
+        assertFalse(text.contains("0xabc"))
+        assertFalse(text.contains("Sign me"))
+        assertFalse(text.contains("0xsig"))
+        assertTrue(text.contains("timeStamp=1734441600000, isVerified=true"))
+    }
+
+    @Test
+    fun `LinkVerifyResult equal by value`() {
+        assertEquals(verify, verify)
+        assertEquals(verify, LinkVerifyResult("0xabc", "Sign me", "0xsig", 1_734_441_600_000L, true))
+        val same = LinkVerifyResult("0xabc", "Sign me", "0xsig", 1_734_441_600_000L, true)
+        assertEquals(verify.hashCode(), same.hashCode())
+        assertNotEquals(verify, null)
+        listOf(
+            LinkVerifyResult("0xabd", "Sign me", "0xsig", 1_734_441_600_000L, true),
+            LinkVerifyResult("0xabc", "Sign", "0xsig", 1_734_441_600_000L, true),
+            LinkVerifyResult("0xabc", "Sign me", "0xsih", 1_734_441_600_000L, true),
+            LinkVerifyResult("0xabc", "Sign me", "0xsig", 1L, true),
+            LinkVerifyResult("0xabc", "Sign me", "0xsig", 1_734_441_600_000L, false),
+        ).forEach { assertNotEquals(verify, it) }
+    }
+
+    @Test
+    fun `LinkLoad equal by value`() {
+        val load = LinkLoad(LinkLoadMode.BACKUP, 2)
+        assertEquals(load, load)
+        assertEquals(load, LinkLoad("backup", 2))
+        assertEquals(load.hashCode(), LinkLoad("backup", 2).hashCode())
+        assertNotEquals(load, LinkLoad("normal", 2))
+        assertNotEquals(load, LinkLoad("backup", 1))
+        assertNotEquals(load, null)
+        assertEquals("LinkLoad(mode=backup, tier=2)", load.toString())
+    }
+
+    @Test
+    fun `outcome constants match the Link contract`() {
+        assertEquals(
+            listOf("succeeded", "withdrawal_requested", "verified", "pending", "canceled", "failed"),
+            listOf(
+                LinkExitOutcome.SUCCEEDED,
+                LinkExitOutcome.WITHDRAWAL_REQUESTED,
+                LinkExitOutcome.VERIFIED,
+                LinkExitOutcome.PENDING,
+                LinkExitOutcome.CANCELED,
+                LinkExitOutcome.FAILED,
+            ),
+        )
+        assertEquals(
+            listOf("deposit", "withdrawal", "verify", "read-only"),
+            listOf(LinkFlow.DEPOSIT, LinkFlow.WITHDRAWAL, LinkFlow.VERIFY, LinkFlow.READ_ONLY),
+        )
+        assertEquals(listOf("normal", "backup"), listOf(LinkLoadMode.NORMAL, LinkLoadMode.BACKUP))
+    }
+
+    @Test
+    fun `failure reason constants are named after their code with dots as underscores`() {
+        val fields =
+            LinkFailureReason::class.java.declaredFields
+                .filter { java.lang.reflect.Modifier.isStatic(it.modifiers) && it.type == String::class.java }
+        // USER_CLOSED plus the 199 codes Link sends on `failed`.
+        assertEquals(200, fields.size)
+        fields.forEach { field ->
+            val code = field.get(null) as String
+            assertEquals(code.replace('.', '_'), field.name)
+        }
+        assertEquals("RAMP.KYC_REQUIRED", LinkFailureReason.RAMP_KYC_REQUIRED)
+        assertEquals("SUBSCRIPTION.NOT_ENABLED", LinkFailureReason.SUBSCRIPTION_NOT_ENABLED)
+        assertEquals("USER_CLOSED", LinkFailureReason.USER_CLOSED)
     }
 
     @Test

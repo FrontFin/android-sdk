@@ -4,6 +4,15 @@ All notable changes to the Mesh Link Android SDK are documented here.
 Format follows [Keep a Changelog](https://keepachangelog.com/en/1.0.0/).
 This project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
+## Unreleased
+
+### Added
+- `LinkResult.Exit` has `outcome`, `flow`, `step`, `failureReason`, `transferId` and `verifyResult`, read from Link's `close` message. Each is `null` when Link does not send it (older Link builds, or a session the SDK closed itself). `LinkResult.Exit(status)` still works.
+- `outcome`, `flow` and `failureReason` are plain strings, so a new value from Link is passed through. Known values are in `LinkExitOutcome`, `LinkFlow` and `LinkFailureReason` (`.` in a code becomes `_` in the constant name).
+- `LinkVerifyResult`: the wallet proof on `verified`.
+- `LinkContract(onLoad)`: called once per session with `LinkLoad(mode, tier)` when Link has loaded. An older Link reads as `normal` / `1`.
+- README: never credit funds from an SDK result; use webhooks.
+
 ## 1.0.1
 
 ### Changed

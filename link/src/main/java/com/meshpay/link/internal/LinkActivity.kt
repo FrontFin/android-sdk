@@ -37,6 +37,7 @@ import com.meshpay.link.LinkConfiguration
 import com.meshpay.link.LinkError
 import com.meshpay.link.LinkErrorCode
 import com.meshpay.link.LinkExitStatus
+import com.meshpay.link.LinkLoad
 import com.meshpay.link.LinkResult
 
 /**
@@ -85,9 +86,14 @@ internal class LinkActivity : ComponentActivity() {
 
     private val closeRequester = { requestClose() }
 
+    /** The host's `onLoad`, from [com.meshpay.link.LinkContract]. Called at most once. */
+    private var onLoad: ((LinkLoad) -> Unit)? = null
+
     @SuppressLint("SetJavaScriptEnabled")
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
+        // Taken first, so an early return below never leaves it for a later session.
+        onLoad = ActiveSession.takeOnLoad()
 
         // A recreation with saved state means process death (config changes are
         // handled in the manifest, so they never land here). The token is
@@ -314,13 +320,13 @@ internal class LinkActivity : ComponentActivity() {
 
     private fun onBridgeMessage(json: String?) {
         when (val message = parseLinkMessage(json)) {
-            is LinkMessage.Close -> finishWith(LinkResult.Exit(message.status))
-            LinkMessage.Loaded -> onLinkLoaded()
+            is LinkMessage.Close -> finishWith(message.exit)
+            is LinkMessage.Loaded -> onLinkLoaded(message.load)
             null -> Unit
         }
     }
 
-    private fun onLinkLoaded() {
+    private fun onLinkLoaded(load: LinkLoad) {
         main.removeCallbacks(loadTimeout)
         main.removeCallbacks(revealCloseButton)
         main.removeCallbacks(revealLoader)
@@ -328,6 +334,10 @@ internal class LinkActivity : ComponentActivity() {
         navigationFailed = false
         closeButton.visibility = View.GONE
         loader.visibility = View.GONE
+        // Once per session: Link posts `loaded` again after a reload.
+        val callback = onLoad
+        onLoad = null
+        if (!done) callback?.invoke(load)
         val view = webView ?: return
         if (!WebViewFeature.isFeatureSupported(WebViewFeature.DOCUMENT_START_SCRIPT)) {
             view.evaluateJavascript(buildDocumentStartScript(BuildConfig.SDK_VERSION), null)
@@ -626,6 +636,7 @@ internal class LinkActivity : ComponentActivity() {
         // becomes a no-op instead of scheduling work on a destroyed Activity.
         done = true
         ActiveSession.unregister(closeRequester)
+        onLoad = null
         // Drops the named timers and every anonymous post (legacy bridge, orphans).
         main.removeCallbacksAndMessages(null)
         webView?.let { destroyWebView(it) }

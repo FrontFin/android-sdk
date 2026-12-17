@@ -2,13 +2,31 @@ package com.meshpay.link.internal
 
 import android.os.Handler
 import android.os.Looper
+import com.meshpay.link.LinkLoad
 
 /**
- * Bridges [com.meshpay.link.LinkHandle.close] to the running [LinkActivity]. At
- * most one session is active at a time, so a single slot is enough.
+ * Bridges [com.meshpay.link.LinkHandle.close] to the running [LinkActivity], and
+ * hands the `onLoad` callback of [com.meshpay.link.LinkContract] to the
+ * [LinkActivity] it launches. At most one session is active at a time, so a
+ * single slot is enough for each.
  */
 internal object ActiveSession {
     private val mainHandler = Handler(Looper.getMainLooper())
+
+    @Volatile
+    private var pendingOnLoad: ((LinkLoad) -> Unit)? = null
+
+    /** Set by `LinkContract.createIntent` for the next session; `null` clears an older one. */
+    fun offerOnLoad(onLoad: ((LinkLoad) -> Unit)?) {
+        pendingOnLoad = onLoad
+    }
+
+    /** Taken once by the next [LinkActivity], so it never reaches a later session. */
+    fun takeOnLoad(): ((LinkLoad) -> Unit)? {
+        val onLoad = pendingOnLoad
+        pendingOnLoad = null
+        return onLoad
+    }
 
     @Volatile
     private var closer: (() -> Unit)? = null

@@ -4,8 +4,11 @@ import android.content.Intent
 import android.os.Parcel
 import androidx.core.content.IntentCompat
 import androidx.test.core.app.ApplicationProvider
+import com.meshpay.link.internal.ActiveSession
 import com.meshpay.link.internal.LinkActivity
 import org.junit.Assert.assertEquals
+import org.junit.Assert.assertNull
+import org.junit.Assert.assertSame
 import org.junit.Test
 import org.junit.runner.RunWith
 import org.robolectric.RobolectricTestRunner
@@ -24,6 +27,21 @@ class LinkContractTest {
     }
 
     @Test
+    fun `createIntent hands the onLoad callback to the next session only`() {
+        val onLoad: (LinkLoad) -> Unit = {}
+        LinkContract(onLoad).createIntent(context, LinkConfiguration("tok", "cid"))
+        assertSame(onLoad, ActiveSession.takeOnLoad())
+        assertNull(ActiveSession.takeOnLoad())
+    }
+
+    @Test
+    fun `a contract without onLoad clears a callback left by an earlier launch`() {
+        LinkContract {}.createIntent(context, LinkConfiguration("tok", "cid"))
+        LinkContract().createIntent(context, LinkConfiguration("tok", "cid"))
+        assertNull(ActiveSession.takeOnLoad())
+    }
+
+    @Test
     fun `no result extra is reported as a cancel, never an error`() {
         assertEquals(LinkResult.Exit(LinkExitStatus.CANCELED), LinkContract().parseResult(0, null))
     }
@@ -33,7 +51,16 @@ class LinkContractTest {
     @Test
     @Config(sdk = [24, 33, 35])
     fun `result and configuration survive the Intent crossing a process boundary`() {
-        val exit = LinkResult.Exit(LinkExitStatus.SUCCESS)
+        val exit =
+            LinkResult.Exit(
+                LinkExitStatus.SUCCESS,
+                LinkExitOutcome.VERIFIED,
+                LinkFlow.VERIFY,
+                "done",
+                null,
+                "tr-1",
+                LinkVerifyResult("0xabc", "m", "0xsig", 1L, true),
+            )
         val error = LinkResult.Error(LinkError(LinkErrorCode.LOAD_TIMEOUT, "timeout"))
         assertEquals(
             exit,
