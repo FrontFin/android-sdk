@@ -86,16 +86,14 @@ internal class LinkActivity : ComponentActivity() {
 
     private val closeRequester = { requestClose() }
 
-    /** Launch ID of the host's `onLoad` in [ActiveSession]. Cleared once used, so it runs at most once. */
-    private var loadId: Long? = null
+    /** The host's `onLoad`, if it passed one. */
+    private var onLoad: LaunchOnLoad? = null
 
     @SuppressLint("SetJavaScriptEnabled")
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
         // Read first, so an early return below still drops it in `onDestroy`.
-        if (intent.hasExtra(EXTRA_LOAD_ID)) {
-            loadId = intent.getLongExtra(EXTRA_LOAD_ID, 0L).also { ActiveSession.startOnLoad(it) }
-        }
+        onLoad = OnLoadRegistry.claim(intent)
 
         // A recreation with saved state means process death (config changes are
         // handled in the manifest, so they never land here). The token is
@@ -336,11 +334,7 @@ internal class LinkActivity : ComponentActivity() {
         navigationFailed = false
         closeButton.visibility = View.GONE
         loader.visibility = View.GONE
-        // Once per session: Link posts `loaded` again after a reload.
-        val id = loadId
-        loadId = null
-        val callback = id?.let { ActiveSession.takeOnLoad(it) }
-        if (!done) callback?.invoke(load)
+        onLoad?.deliver(load, sessionOpen = !done)
         val view = webView ?: return
         if (!WebViewFeature.isFeatureSupported(WebViewFeature.DOCUMENT_START_SCRIPT)) {
             view.evaluateJavascript(buildDocumentStartScript(BuildConfig.SDK_VERSION), null)
@@ -639,8 +633,7 @@ internal class LinkActivity : ComponentActivity() {
         // becomes a no-op instead of scheduling work on a destroyed Activity.
         done = true
         ActiveSession.unregister(closeRequester)
-        loadId?.let { ActiveSession.dropOnLoad(it) }
-        loadId = null
+        onLoad?.release()
         // Drops the named timers and every anonymous post (legacy bridge, orphans).
         main.removeCallbacksAndMessages(null)
         webView?.let { destroyWebView(it) }
@@ -653,9 +646,6 @@ internal class LinkActivity : ComponentActivity() {
     internal companion object {
         const val EXTRA_CONFIG = "com.meshpay.link.CONFIG"
         const val EXTRA_RESULT = "com.meshpay.link.RESULT"
-
-        /** The launch ID of the host's `onLoad` callback, held in [ActiveSession]. */
-        const val EXTRA_LOAD_ID = "com.meshpay.link.LOAD_ID"
 
         /** After a Back that asks a loaded Link to close, a second Back within this window closes it at once. */
         private const val BACK_EXIT_WINDOW_MS: Long = 2_000L

@@ -14,8 +14,8 @@ link/                                  → com.meshpay:link (published AAR)
     LinkContract        ActivityResultContract<LinkConfiguration, LinkResult>
     LinkHandle          close()
     LinkSdk             VERSION
-    internal/           LinkActivity, ActiveSession, LinkUrlBuilder, Origin, NavigationPolicy, BridgeMessage,
-                        ExternalLauncher, LinkOverlays, SessionToken
+    internal/           LinkActivity, ActiveSession, OnLoadRegistry, LinkUrlBuilder, Origin, NavigationPolicy,
+                        BridgeMessage, BridgePayloads, ExternalLauncher, LinkOverlays, SessionToken
   consumer-rules.pro
   api/link.api                         locked public API (binary-compatibility-validator)
 example/                               pasted-token sample app

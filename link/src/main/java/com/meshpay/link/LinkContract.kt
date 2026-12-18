@@ -3,9 +3,8 @@ package com.meshpay.link
 import android.content.Context
 import android.content.Intent
 import androidx.activity.result.contract.ActivityResultContract
-import androidx.lifecycle.LifecycleOwner
-import com.meshpay.link.internal.ActiveSession
 import com.meshpay.link.internal.LinkActivity
+import com.meshpay.link.internal.OnLoadRegistry
 
 /**
  * The Activity Result contract that opens Link and delivers its outcome.
@@ -57,18 +56,7 @@ public class LinkContract : ActivityResultContract<LinkConfiguration, LinkResult
     override fun createIntent(
         context: Context,
         input: LinkConfiguration,
-    ): Intent {
-        // A function can't travel in an Intent. LinkActivity runs in this process,
-        // so the Intent carries a launch ID and the Activity looks the callback up by
-        // it. The Activity Result API passes the host Activity as `context`: its
-        // lifecycle bounds how long the callback is held.
-        val intent = LinkActivity.newIntent(context, input)
-        onLoad?.let {
-            val id = ActiveSession.offerOnLoad(it, (context as? LifecycleOwner)?.lifecycle)
-            intent.putExtra(LinkActivity.EXTRA_LOAD_ID, id)
-        }
-        return intent
-    }
+    ): Intent = OnLoadRegistry.attach(LinkActivity.newIntent(context, input), onLoad, context)
 
     override fun parseResult(
         resultCode: Int,
