@@ -10,11 +10,12 @@ SDKs, and shares their public API, Link URL contract and bridge protocol.
 link/                                  → com.meshpay:link (published AAR)
   src/main/java/com/meshpay/link/
     LinkConfiguration, LinkOptions, LinkResult, LinkError   (public API)
+    LinkOutcome         outcome/flow/load constants, LinkVerifyResult, LinkLoad
     LinkContract        ActivityResultContract<LinkConfiguration, LinkResult>
     LinkHandle          close()
     LinkSdk             VERSION
-    internal/           LinkActivity, ActiveSession, LinkUrlBuilder, Origin, NavigationPolicy, BridgeMessage,
-                        ExternalLauncher, LinkOverlays, SessionToken
+    internal/           LinkActivity, ActiveSession, OnLoadRegistry, LinkUrlBuilder, Origin, NavigationPolicy,
+                        BridgeMessage, BridgePayloads, ExternalLauncher, LinkOverlays, SessionToken
   consumer-rules.pro
   api/link.api                         locked public API (binary-compatibility-validator)
 example/                               pasted-token sample app

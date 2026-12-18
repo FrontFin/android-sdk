@@ -31,7 +31,7 @@ secret stays server-side), then open Link with the Activity Result API:
 ```kotlin
 val linkLauncher = registerForActivityResult(LinkContract()) { result ->
     when (result) {
-        is LinkResult.Exit  -> Log.d("Link", "exit: ${result.status}")   // SUCCESS | CANCELED
+        is LinkResult.Exit  -> Log.d("Link", "exit: ${result.status} ${result.outcome}") // e.g. SUCCESS succeeded
         is LinkResult.Error -> Log.e("Link", "error: ${result.error.code}")
     }
 }
@@ -84,7 +84,11 @@ val options = LinkOptions {
 
 ## Session status
 
-`LinkResult.Exit(status)` reports how a session ended:
+> **Never credit funds from an SDK result.** `LinkResult` drives your UI only.
+> Credit a user only from Mesh webhooks (or by reading the transfer on your
+> backend). An app can be tampered with; your backend can't.
+
+`LinkResult.Exit` reports how a session ended. `status` is the legacy field:
 
 - **`SUCCESS`** — the user completed the target action (submitted a deposit or
   transfer, finished a verify-/connect-only flow, confirmed a withdrawal, or
@@ -97,6 +101,64 @@ New statuses may be added in minor releases, so give a `when` over
 
 This drives your UI only; it is **never proof of payment**. Confirm the outcome
 server-side.
+
+### Outcome fields
+
+Newer Link builds also send these fields. Each is `null` when Link did not send
+it: an older Link sends none of them, and a session the SDK closed itself (Back
+before Link loaded, `LinkHandle.close()` timing out) has only `status`. A field
+of the wrong type is dropped, never thrown.
+
+| Field | Type | Notes |
+| --- | --- | --- |
+| `outcome` | `String?` | How the session ended. Known values in `LinkExitOutcome` (below). |
+| `flow` | `String?` | `LinkFlow.DEPOSIT`, `WITHDRAWAL`, `VERIFY` or `READ_ONLY` (`"read-only"`). `null` if Link closed before the session's options loaded. |
+| `step` | `String?` | The last Link screen, e.g. `"preview.submittingWallet"`. For support and analytics. |
+| `failureReason` | `String?` | `"USER_CLOSED"` on `canceled`. On `failed`, a code such as `"SESSION_EXPIRED"` or `"RAMP.KYC_REQUIRED"`, or `null` when Link has no code. Never set on `pending` or a success. |
+| `transferId` | `String?` | The session's transfer, when there is one to point at. On `pending`, the transfer whose result is unknown. |
+| `verifyResult` | `LinkVerifyResult?` | Verify flow only: `address`, `message`, `signedMessageHash` (the wallet's signature), `timeStamp` (epoch ms) and `isVerified` (always `true`). Not always sent: a proof already on file has no message or signature. `toString()` hides the address, message and signature. |
+
+`outcome`, `flow` and `failureReason` are plain `String`s, not enums: Link may
+add values at any time, and an unknown value is passed through unchanged.
+Compare `outcome` and `flow` against the constants and keep an `else` branch:
+
+| `LinkExitOutcome` | Value | Meaning |
+| --- | --- | --- |
+| `SUCCEEDED` | `succeeded` | Deposit (or read-only flow) succeeded. |
+| `WITHDRAWAL_REQUESTED` | `withdrawal_requested` | Withdrawal requested. |
+| `VERIFIED` | `verified` | Wallet ownership verified. |
+| `PENDING` | `pending` | **Money may have moved**, but the result is unknown. Read the transfer by `transferId` on your backend, or wait for the webhook. Don't tell the user it failed. |
+| `CANCELED` | `canceled` | The user closed Link. |
+| `FAILED` | `failed` | An error, an expired session, a region block or an already used link. See `failureReason`. |
+
+```kotlin
+is LinkResult.Exit -> when (result.outcome) {
+    LinkExitOutcome.SUCCEEDED, LinkExitOutcome.WITHDRAWAL_REQUESTED -> showDone()
+    LinkExitOutcome.PENDING -> showProcessing(result.transferId) // check on your backend
+    LinkExitOutcome.FAILED -> showError(result.failureReason)
+    else -> showClosed() // canceled, an older Link (null), or a new outcome
+}
+```
+
+## Knowing when Link has loaded
+
+Pass `onLoad` to the contract:
+
+```kotlin
+val linkLauncher = registerForActivityResult(
+    LinkContract(onLoad = { load -> Log.d("Link", "loaded: ${load.mode} tier ${load.tier}") }),
+) { result -> /* … */ }
+```
+
+`onLoad` is called once per session, on the main thread, when Link reports it
+has loaded. `load.mode` is `LinkLoadMode.NORMAL` or `LinkLoadMode.BACKUP` (a
+`String`); `load.tier` is `1` or `2`. Link sends `normal` / `1` today; an older
+Link that sends no values reads as `normal` / `1`. It is not called when the
+session ends before Link loads. Link is in front when it fires, so update state,
+not fragments or dialogs. If your Activity is destroyed while Link is open
+(including a configuration change), `onLoad` is dropped: the SDK never calls the
+old instance or keeps it in memory, and the new instance does not get it. The
+`LinkResult` still arrives.
 
 ## Closing from your app
 
@@ -151,6 +213,8 @@ The SDK follows [Semantic Versioning](https://semver.org). From 1.0.0, breaking
 changes to the public API ship only in a new major version. Minor releases may add
 options to `LinkOptions` and new values to `LinkErrorCode`, `LinkExitStatus`,
 `LinkEnvironment` and `LinkTheme`, so give a `when` over any of them an `else` branch.
+`outcome`, `flow`, `failureReason` and `LinkLoad.mode` are strings and may get new
+values at any time.
 
 ## License
 
