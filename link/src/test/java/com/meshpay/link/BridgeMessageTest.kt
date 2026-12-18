@@ -239,6 +239,9 @@ class BridgeMessageTest {
     fun `loaded with mode and tier`() {
         assertEquals(LinkLoad("normal", 1), loadOf("""{"type":"loaded","payload":{"mode":"normal","tier":1}}"""))
         assertEquals(LinkLoad("backup", 2), loadOf("""{"type":"loaded","payload":{"mode":"backup","tier":2}}"""))
+        assertEquals(LinkLoad("backup", 2), loadOf("""{"type":"loaded","payload":{"mode":"backup","tier":2.0}}"""))
+        assertEquals(LinkLoad("backup", 2), loadOf("""{"type":"loaded","payload":{"mode":"backup","tier":2e0}}"""))
+        assertEquals(LinkLoad("normal", 1), loadOf("""{"type":"loaded","payload":{"tier":2.5}}"""))
     }
 
     @Test

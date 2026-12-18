@@ -82,9 +82,12 @@ private fun Number.toEpochMillis(): Long? =
  */
 private fun parseLoad(payload: JSONObject?): LinkLoad {
     val mode = if (payload?.opt("mode") == LinkLoadMode.BACKUP) LinkLoadMode.BACKUP else LinkLoadMode.NORMAL
-    val tier = if (payload?.opt("tier") == 2) 2 else 1
+    // By value, not boxed type: JSON `2.0` or `2e0` parses as a Double. A string is never a tier.
+    val tier = if ((payload?.opt("tier") as? Number)?.toDouble() == TIER_2.toDouble()) TIER_2 else 1
     return LinkLoad(mode, tier)
 }
+
+private const val TIER_2 = 2
 
 /** The value at [key] if it is a non-empty string. Unlike `optString`, never coerces a number or `null`. */
 private fun JSONObject.nonEmptyString(key: String): String? = (opt(key) as? String)?.takeIf { it.isNotEmpty() }
