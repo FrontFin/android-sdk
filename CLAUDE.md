@@ -10,7 +10,7 @@ SDKs, and shares their public API, Link URL contract and bridge protocol.
 link/                                  → com.meshpay:link (published AAR)
   src/main/java/com/meshpay/link/
     LinkConfiguration, LinkOptions, LinkResult, LinkError   (public API)
-    LinkOutcome         outcome/flow/failure-reason/load constants, LinkVerifyResult, LinkLoad
+    LinkOutcome         outcome/flow/load constants, LinkVerifyResult, LinkLoad
     LinkContract        ActivityResultContract<LinkConfiguration, LinkResult>
     LinkHandle          close()
     LinkSdk             VERSION

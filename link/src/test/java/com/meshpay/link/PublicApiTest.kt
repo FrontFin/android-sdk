@@ -247,22 +247,6 @@ class PublicApiTest {
     }
 
     @Test
-    fun `failure reason constants are named after their code with dots as underscores`() {
-        val fields =
-            LinkFailureReason::class.java.declaredFields
-                .filter { java.lang.reflect.Modifier.isStatic(it.modifiers) && it.type == String::class.java }
-        // USER_CLOSED plus the 199 codes Link sends on `failed`.
-        assertEquals(200, fields.size)
-        fields.forEach { field ->
-            val code = field.get(null) as String
-            assertEquals(code.replace('.', '_'), field.name)
-        }
-        assertEquals("RAMP.KYC_REQUIRED", LinkFailureReason.RAMP_KYC_REQUIRED)
-        assertEquals("SUBSCRIPTION.NOT_ENABLED", LinkFailureReason.SUBSCRIPTION_NOT_ENABLED)
-        assertEquals("USER_CLOSED", LinkFailureReason.USER_CLOSED)
-    }
-
-    @Test
     fun `LinkSdk VERSION is the build version`() {
         assertEquals(BuildConfig.SDK_VERSION, LinkSdk.VERSION)
         assertTrue(Regex("""\d+\.\d+\.\d+""").matches(LinkSdk.VERSION))

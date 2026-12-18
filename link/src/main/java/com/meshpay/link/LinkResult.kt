@@ -53,9 +53,9 @@ public sealed interface LinkResult : Parcelable {
      * @property flow the kind of session, e.g. [LinkFlow.DEPOSIT]; `null` when
      *   Link closed before the session's options loaded.
      * @property step the last Link screen, e.g. `"preview.submittingWallet"`.
-     * @property failureReason why the session failed, e.g.
-     *   [LinkFailureReason.SESSION_EXPIRED], or [LinkFailureReason.USER_CLOSED]
-     *   on a cancel. Never set on [LinkExitOutcome.PENDING] or a success.
+     * @property failureReason why the session failed, e.g. `"SESSION_EXPIRED"`,
+     *   or `"USER_CLOSED"` on a cancel. Never set on [LinkExitOutcome.PENDING]
+     *   or a success. A plain string: an unknown value is passed through as is.
      * @property transferId the session's transfer, when there is one to point at.
      *   On [LinkExitOutcome.PENDING], the transfer whose result is unknown.
      * @property verifyResult the wallet proof, on [LinkExitOutcome.VERIFIED] only,

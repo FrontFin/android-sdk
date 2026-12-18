@@ -143,7 +143,7 @@ class BridgeMessageTest {
                     """"failureReason":"USER_CLOSED"}}""",
             )
         assertEquals(LinkExitOutcome.CANCELED, canceled.outcome)
-        assertEquals(LinkFailureReason.USER_CLOSED, canceled.failureReason)
+        assertEquals("USER_CLOSED", canceled.failureReason)
 
         val failed =
             exitOf(
@@ -152,7 +152,7 @@ class BridgeMessageTest {
             )
         assertEquals(LinkExitOutcome.FAILED, failed.outcome)
         assertEquals(LinkFlow.READ_ONLY, failed.flow)
-        assertEquals(LinkFailureReason.RAMP_KYC_REQUIRED, failed.failureReason)
+        assertEquals("RAMP.KYC_REQUIRED", failed.failureReason)
     }
 
     @Test

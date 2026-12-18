@@ -114,13 +114,13 @@ of the wrong type is dropped, never thrown.
 | `outcome` | `String?` | How the session ended. Known values in `LinkExitOutcome` (below). |
 | `flow` | `String?` | `LinkFlow.DEPOSIT`, `WITHDRAWAL`, `VERIFY` or `READ_ONLY` (`"read-only"`). `null` if Link closed before the session's options loaded. |
 | `step` | `String?` | The last Link screen, e.g. `"preview.submittingWallet"`. For support and analytics. |
-| `failureReason` | `String?` | `LinkFailureReason.USER_CLOSED` on `canceled`. On `failed`, a code such as `LinkFailureReason.SESSION_EXPIRED`, or `null` when Link has no code. Never set on `pending` or a success. |
+| `failureReason` | `String?` | `"USER_CLOSED"` on `canceled`. On `failed`, a code such as `"SESSION_EXPIRED"` or `"RAMP.KYC_REQUIRED"`, or `null` when Link has no code. Never set on `pending` or a success. |
 | `transferId` | `String?` | The session's transfer, when there is one to point at. On `pending`, the transfer whose result is unknown. |
 | `verifyResult` | `LinkVerifyResult?` | Verify flow only: `address`, `message`, `signedMessageHash` (the wallet's signature), `timeStamp` (epoch ms) and `isVerified` (always `true`). Not always sent: a proof already on file has no message or signature. `toString()` hides the address, message and signature. |
 
 `outcome`, `flow` and `failureReason` are plain `String`s, not enums: Link may
 add values at any time, and an unknown value is passed through unchanged.
-Compare against the constants and keep an `else` branch:
+Compare `outcome` and `flow` against the constants and keep an `else` branch:
 
 | `LinkExitOutcome` | Value | Meaning |
 | --- | --- | --- |
@@ -130,10 +130,6 @@ Compare against the constants and keep an `else` branch:
 | `PENDING` | `pending` | **Money may have moved**, but the result is unknown. Read the transfer by `transferId` on your backend, or wait for the webhook. Don't tell the user it failed. |
 | `CANCELED` | `canceled` | The user closed Link. |
 | `FAILED` | `failed` | An error, an expired session, a region block or an already used link. See `failureReason`. |
-
-`LinkFailureReason` lists every code Link sends today. A constant's name is its
-code with `.` replaced by `_`: `LinkFailureReason.RAMP_KYC_REQUIRED` is
-`"RAMP.KYC_REQUIRED"`. New codes are added over time.
 
 ```kotlin
 is LinkResult.Exit -> when (result.outcome) {
