@@ -1,7 +1,10 @@
 package com.meshpay.android.example
 
+import android.content.Intent
 import android.content.pm.ApplicationInfo
+import android.net.Uri
 import android.os.Bundle
+import android.util.Base64
 import android.webkit.WebView
 import androidx.activity.ComponentActivity
 import androidx.activity.compose.rememberLauncherForActivityResult
@@ -30,6 +33,7 @@ import androidx.compose.material3.Scaffold
 import androidx.compose.material3.Text
 import androidx.compose.material3.darkColorScheme
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
@@ -63,8 +67,13 @@ private val Surface = Color(0xFF1B1A1A)
  * token are non-blank.
  */
 class MainActivity : ComponentActivity() {
+    /** A link token from `mfs-android://link?token=…`, waiting to be opened. */
+    private var incoming by mutableStateOf<IncomingLink?>(null)
+
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
+        // Not after a recreation: the link was already handled by the first instance.
+        if (savedInstanceState == null) incoming = parseIncomingLink(intent?.data)
         // The SDK leaves WebView remote debugging to the host app; enable it for debug builds.
         if ((applicationInfo.flags and ApplicationInfo.FLAG_DEBUGGABLE) != 0) WebView.setWebContentsDebuggingEnabled(true)
         setContent {
@@ -75,15 +84,59 @@ class MainActivity : ComponentActivity() {
                     surface = Surface,
                 ),
             ) {
-                LinkDemoScreen()
+                LinkDemoScreen(incoming = incoming, onIncomingHandled = { incoming = null })
             }
         }
     }
+
+    override fun onNewIntent(intent: Intent) {
+        super.onNewIntent(intent)
+        parseIncomingLink(intent.data)?.let { incoming = it }
+    }
+}
+
+/** What `mfs-android://link?token=…` carries, decoded from the link token. */
+private class IncomingLink(
+    val token: String,
+    val clientId: String,
+    val environment: LinkEnvironment?,
+)
+
+/**
+ * Reads `mfs-android://link?token=<link token>`, as sent by the `mesh-token` CLI.
+ * The link token is a base64-encoded Link URL,
+ * `https://link.<env>.meshpay.com/?token=…&clientId=…`; a plain URL also works.
+ * Returns `null` for any other link.
+ */
+private fun parseIncomingLink(data: Uri?): IncomingLink? {
+    if (data?.host != "link") return null
+    val linkToken = data.getQueryParameter("token")?.trim().orEmpty()
+    if (linkToken.isEmpty()) return null
+    val linkUrl =
+        if (linkToken.startsWith("https://")) {
+            linkToken
+        } else {
+            runCatching { String(Base64.decode(linkToken, Base64.DEFAULT), Charsets.UTF_8) }.getOrNull()
+        } ?: return null
+    val url = Uri.parse(linkUrl)
+    val token = url.getQueryParameter("token")?.takeIf { it.isNotBlank() } ?: return null
+    val clientId = url.getQueryParameter("clientId").orEmpty()
+    val environment =
+        when (url.host) {
+            "link.meshpay.com" -> LinkEnvironment.PROD
+            "link.sbx.meshpay.com" -> LinkEnvironment.SBX
+            "link.dev.meshpay.com" -> LinkEnvironment.DEV
+            else -> null
+        }
+    return IncomingLink(token, clientId, environment)
 }
 
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
-private fun LinkDemoScreen() {
+private fun LinkDemoScreen(
+    incoming: IncomingLink?,
+    onIncomingHandled: () -> Unit,
+) {
     var clientId by remember { mutableStateOf("") }
     var token by remember { mutableStateOf("") }
     var environment by remember { mutableStateOf<LinkEnvironment?>(null) }
@@ -94,6 +147,33 @@ private fun LinkDemoScreen() {
     var result by remember { mutableStateOf<LinkResult?>(null) }
 
     val launcher = rememberLauncherForActivityResult(LinkContract()) { result = it }
+
+    fun openLink() {
+        result = null
+        launcher.launch(
+            LinkConfiguration(
+                token = token.trim(),
+                clientId = clientId.trim(),
+                options = LinkOptions {
+                    environment(environment) // null defaults to PROD
+                    theme(theme)
+                    language(language.trim().ifBlank { null })
+                    integrationId(integrationId.trim().ifBlank { null })
+                    displayFiatCurrency(fiat.trim().ifBlank { null })
+                },
+            ),
+        )
+    }
+
+    // A token sent by deep link fills in the form and opens Link straight away.
+    LaunchedEffect(incoming) {
+        val link = incoming ?: return@LaunchedEffect
+        token = link.token
+        clientId = link.clientId
+        environment = link.environment
+        onIncomingHandled()
+        openLink()
+    }
 
     Scaffold(
         topBar = { CenterAlignedTopAppBar(title = { Text("Mesh Link Android") }) },
@@ -146,22 +226,7 @@ private fun LinkDemoScreen() {
             )
 
             Button(
-                onClick = {
-                    result = null
-                    launcher.launch(
-                        LinkConfiguration(
-                            token = token.trim(),
-                            clientId = clientId.trim(),
-                            options = LinkOptions {
-                                environment(environment) // null defaults to PROD
-                                theme(theme)
-                                language(language.trim().ifBlank { null })
-                                integrationId(integrationId.trim().ifBlank { null })
-                                displayFiatCurrency(fiat.trim().ifBlank { null })
-                            },
-                        ),
-                    )
-                },
+                onClick = { openLink() },
                 modifier = Modifier.fillMaxWidth(),
                 colors = ButtonDefaults.buttonColors(
                     containerColor = Surface,
