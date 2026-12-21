@@ -113,9 +113,13 @@ jobs:
       - name: Instrumented tests 🧪
         run: ./gradlew link:connectedAndroidTest
 
+      # Bounded: with no device online, adb waits for one, and the upload below
+      # must still run.
       - name: Dump logcat 📜
         if: failure()
-        run: adb logcat -d > logcat.txt || true
+        timeout-minutes: 2
+        continue-on-error: true
+        run: timeout 60 adb logcat -d > logcat.txt || true
 
       - name: Upload test reports, emulator log + logcat 📄
         if: failure()
