@@ -46,6 +46,8 @@ public sealed interface LinkResult : Parcelable {
      *
      * A plain class, not a `data class`, so a field can be added in a minor
      * release without breaking apps or libraries already built against this one.
+     * Only the SDK sets the outcome fields: apps can create an [Exit] from a
+     * [status] only.
      *
      * @property status the legacy `success` / `canceled` status.
      * @property outcome how the session ended, e.g. [LinkExitOutcome.SUCCEEDED].
@@ -63,7 +65,7 @@ public sealed interface LinkResult : Parcelable {
      */
     @Parcelize
     @Suppress("LongParameterList") // One parameter per field Link sends.
-    public class Exit(
+    public class Exit internal constructor(
         public val status: LinkExitStatus,
         public val outcome: String?,
         public val flow: String?,

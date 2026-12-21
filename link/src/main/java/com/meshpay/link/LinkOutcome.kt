@@ -52,7 +52,8 @@ public object LinkFlow {
  * [LinkExitOutcome.VERIFIED]. Not always present: a proof already on file has
  * no message or signature.
  *
- * [toString] hides the address, message and signature.
+ * [toString] hides the address, message and signature. Only the SDK creates
+ * one, so a later release can add fields without breaking apps.
  *
  * @property address the verified wallet address.
  * @property message the message the wallet signed.
@@ -62,7 +63,7 @@ public object LinkFlow {
  * @property isVerified always `true`.
  */
 @Parcelize
-public class LinkVerifyResult(
+public class LinkVerifyResult internal constructor(
     public val address: String,
     public val message: String,
     public val signedMessageHash: String,
@@ -106,6 +107,8 @@ public object LinkLoadMode {
 
 /**
  * Passed to the `onLoad` callback of [LinkContract] once Link has loaded.
+ * Only the SDK creates one, so a later release can add fields without breaking
+ * apps.
  *
  * @property mode [LinkLoadMode.NORMAL] or [LinkLoadMode.BACKUP], never
  *   anything else: an unknown mode, or none from an older Link, reads as
@@ -113,7 +116,7 @@ public object LinkLoadMode {
  * @property tier `1` or `2`, never anything else: an unknown tier, or none
  *   from an older Link, reads as `1`.
  */
-public class LinkLoad(
+public class LinkLoad internal constructor(
     public val mode: String,
     public val tier: Int,
 ) {

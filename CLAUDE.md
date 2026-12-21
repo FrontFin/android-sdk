@@ -49,9 +49,11 @@ test-vectors/                          link-url.json, navigation.json (shared ac
   public in bytecode but not in `link.api`. Don't make it `private`: Kotlin then
   adds a synthetic `DefaultConstructorMarker` accessor to `link.api` that changes
   with every new option. A new option is a new `LinkOptions.Builder` function
-  (not a `var`); a new field on `LinkConfiguration`, `LinkError`,
-  `LinkResult.Exit` or `LinkResult.Error` is a new constructor overload, keeping
-  the existing ones.
+  (not a `var`); a new field on `LinkConfiguration`, `LinkError` or
+  `LinkResult.Error` is a new constructor overload, keeping the existing ones.
+  Types only the SDK creates (`LinkLoad`, `LinkVerifyResult`, and `LinkResult.Exit`
+  beyond its public `Exit(status)`) have an `internal` constructor that just
+  gains the new field.
   `LinkErrorCode`/`LinkExitStatus`/`LinkEnvironment`/`LinkTheme` may gain values
   in 1.x; `LinkResult` stays `Exit` | `Error`.
 

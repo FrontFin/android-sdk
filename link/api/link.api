@@ -101,7 +101,6 @@ public final class com/meshpay/link/LinkHandle {
 }
 
 public final class com/meshpay/link/LinkLoad {
-	public fun <init> (Ljava/lang/String;I)V
 	public fun equals (Ljava/lang/Object;)Z
 	public final fun getMode ()Ljava/lang/String;
 	public final fun getTier ()I
@@ -175,7 +174,6 @@ public final class com/meshpay/link/LinkResult$Error$Creator : android/os/Parcel
 public final class com/meshpay/link/LinkResult$Exit : com/meshpay/link/LinkResult {
 	public static final field CREATOR Landroid/os/Parcelable$Creator;
 	public fun <init> (Lcom/meshpay/link/LinkExitStatus;)V
-	public fun <init> (Lcom/meshpay/link/LinkExitStatus;Ljava/lang/String;Ljava/lang/String;Ljava/lang/String;Ljava/lang/String;Ljava/lang/String;Lcom/meshpay/link/LinkVerifyResult;)V
 	public final fun describeContents ()I
 	public fun equals (Ljava/lang/Object;)Z
 	public final fun getFailureReason ()Ljava/lang/String;
@@ -214,7 +212,6 @@ public final class com/meshpay/link/LinkTheme : java/lang/Enum {
 
 public final class com/meshpay/link/LinkVerifyResult : android/os/Parcelable {
 	public static final field CREATOR Landroid/os/Parcelable$Creator;
-	public fun <init> (Ljava/lang/String;Ljava/lang/String;Ljava/lang/String;JZ)V
 	public final fun describeContents ()I
 	public fun equals (Ljava/lang/Object;)Z
 	public final fun getAddress ()Ljava/lang/String;
