@@ -14,7 +14,9 @@ Releasing is just:
    [`CHANGELOG.md`](CHANGELOG.md) into the `## X.Y.Z` entry (or adds one if there
    is no Unreleased section). While on `0.x`, a MAJOR-class change bumps the
    minor number.
-2. **Open a PR and merge it to `main`.**
+2. **Open a PR and merge it to `main`.** PR CI (`ci.yml`) fails if the version
+   differs from the latest `X.Y.Z` tag and `CHANGELOG.md` has no `## X.Y.Z`
+   section, so a missing entry is caught before merge.
 
 On merge, [`release.yml`](.github/workflows/release.yml) does the rest:
 

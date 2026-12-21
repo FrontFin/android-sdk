@@ -29,6 +29,40 @@ jobs:
         with:
           fetch-depth: 0
 
+      # A PR that bumps meshpay-link must ship its CHANGELOG.md entry, so the
+      # release workflow's changelog check can't fail after merge. Same version
+      # and tag rules as release.yml's check-version job: only bare X.Y.Z tags
+      # count, and a version equal to the latest tag is not a new version.
+      - name: Changelog entry for a new version 📋
+        run: |
+          NUM='(0|[1-9][0-9]*)'
+          SEMVER_RE="^${NUM}\.${NUM}\.${NUM}$"
+
+          VERSION=$(grep -E '^meshpay-link\s*=' gradle/libs.versions.toml | sed -E 's/.*"([^"]+)".*/\1/')
+          # `|| true`: grep exits 1 when there are no release tags yet.
+          LATEST_TAG=$(git tag -l --sort=-v:refname | grep -E "$SEMVER_RE" | head -n 1 || true)
+
+          echo "Version in gradle/libs.versions.toml: ${VERSION:-<empty>}"
+          echo "Latest release tag: ${LATEST_TAG:-<none>}"
+
+          if [[ -z "$VERSION" ]]; then
+            echo "::error::Could not read meshpay-link from gradle/libs.versions.toml"
+            exit 1
+          fi
+          if [[ "$VERSION" == "$LATEST_TAG" ]]; then
+            echo "No new version — no changelog entry required"
+            exit 0
+          fi
+          if [[ ! -f CHANGELOG.md ]]; then
+            echo "::error::New version ${VERSION} detected, but CHANGELOG.md is missing."
+            exit 1
+          fi
+          if ! grep -Fxq "## ${VERSION}" CHANGELOG.md; then
+            echo "::error file=CHANGELOG.md::New version ${VERSION} detected, but CHANGELOG.md has no '## ${VERSION}' section. Run the bump-version skill or add the entry."
+            exit 1
+          fi
+          echo "Changelog entry for ${VERSION} found ✓"
+
       - name: Set up JDK 21 ☕
         uses: actions/setup-java@d1374f8ac74474200d16ef8ecee22c7ae7a51880 # v6.3.0
         with:
