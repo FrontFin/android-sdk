@@ -47,6 +47,8 @@ import androidx.compose.ui.unit.sp
 import com.meshpay.link.LinkConfiguration
 import com.meshpay.link.LinkContract
 import com.meshpay.link.LinkEnvironment
+import com.meshpay.link.LinkExitOutcome
+import com.meshpay.link.LinkLoad
 import com.meshpay.link.LinkOptions
 import com.meshpay.link.LinkResult
 import com.meshpay.link.LinkTheme
@@ -92,8 +94,9 @@ private fun LinkDemoScreen() {
     var fiat by remember { mutableStateOf("") }
     var integrationId by remember { mutableStateOf("") }
     var result by remember { mutableStateOf<LinkResult?>(null) }
+    var load by remember { mutableStateOf<LinkLoad?>(null) }
 
-    val launcher = rememberLauncherForActivityResult(LinkContract()) { result = it }
+    val launcher = rememberLauncherForActivityResult(LinkContract(onLoad = { load = it })) { result = it }
 
     Scaffold(
         topBar = { CenterAlignedTopAppBar(title = { Text("Mesh Link Android") }) },
@@ -140,6 +143,11 @@ private fun LinkDemoScreen() {
 
             SectionHeader("Link result")
             Text(
+                text = loadLine(load),
+                style = MaterialTheme.typography.bodySmall,
+                color = MaterialTheme.colorScheme.onSurfaceVariant,
+            )
+            Text(
                 text = resultLine(result),
                 style = MaterialTheme.typography.bodySmall,
                 color = MaterialTheme.colorScheme.onSurfaceVariant,
@@ -148,6 +156,7 @@ private fun LinkDemoScreen() {
             Button(
                 onClick = {
                     result = null
+                    load = null
                     launcher.launch(
                         LinkConfiguration(
                             token = token.trim(),
@@ -267,8 +276,34 @@ private fun themeLabel(theme: LinkTheme?): String = when (theme) {
     LinkTheme.DARK -> "Dark"
 }
 
+private fun loadLine(load: LinkLoad?): String =
+    if (load == null) "onLoad: not yet" else "onLoad: mode=${load.mode}, tier=${load.tier}"
+
 private fun resultLine(result: LinkResult?): String = when (result) {
     null -> "No session yet"
-    is LinkResult.Exit -> "Exit: ${result.status.value}"
+    is LinkResult.Exit -> buildString {
+        append("Exit: ${result.status.value}")
+        append("\noutcome: ${result.outcome ?: "—"} (${outcomeMeaning(result.outcome)})")
+        append("\nflow: ${result.flow ?: "—"}")
+        append("\nstep: ${result.step ?: "—"}")
+        append("\nfailureReason: ${result.failureReason ?: "—"}")
+        append("\ntransferId: ${result.transferId ?: "—"}")
+        result.verifyResult?.let { append("\nverifyResult: ${it.address} at ${it.timeStamp}") }
+    }
     is LinkResult.Error -> "Error: ${result.error.code.value} — ${result.error.message}"
+}
+
+/**
+ * What each outcome means for the app. A demo only: never credit funds from an
+ * SDK result. Confirm the transfer with Mesh webhooks.
+ */
+private fun outcomeMeaning(outcome: String?): String = when (outcome) {
+    null -> "old Link, or closed by the SDK"
+    LinkExitOutcome.SUCCEEDED -> "deposit done; wait for the webhook"
+    LinkExitOutcome.WITHDRAWAL_REQUESTED -> "withdrawal requested; wait for the webhook"
+    LinkExitOutcome.VERIFIED -> "wallet verified"
+    LinkExitOutcome.PENDING -> "money may have moved; read the transfer by transferId"
+    LinkExitOutcome.CANCELED -> "user closed Link"
+    LinkExitOutcome.FAILED -> "failed; see failureReason"
+    else -> "unknown outcome, shown as is"
 }
