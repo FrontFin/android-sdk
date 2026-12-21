@@ -57,7 +57,8 @@ public object LinkFlow {
  * @property address the verified wallet address.
  * @property message the message the wallet signed.
  * @property signedMessageHash the wallet's signature.
- * @property timeStamp when the message was signed, in epoch milliseconds.
+ * @property timeStamp when Link saw the proof verified, in epoch milliseconds.
+ *   Not the signing time.
  * @property isVerified always `true`.
  */
 @Parcelize
@@ -91,7 +92,10 @@ public class LinkVerifyResult(
             "timeStamp=$timeStamp, isVerified=$isVerified)"
 }
 
-/** Known values of [LinkLoad.mode]. A plain `String`: Link may add values. */
+/**
+ * The values of [LinkLoad.mode]. A plain `String`, but the SDK only ever
+ * reports these two: any other mode Link sends reads as [NORMAL].
+ */
 public object LinkLoadMode {
     /** The normal Link page. */
     public const val NORMAL: String = "normal"
@@ -103,9 +107,11 @@ public object LinkLoadMode {
 /**
  * Passed to the `onLoad` callback of [LinkContract] once Link has loaded.
  *
- * @property mode [LinkLoadMode.NORMAL] or [LinkLoadMode.BACKUP]. An older Link
- *   that sends no mode reads as [LinkLoadMode.NORMAL].
- * @property tier `1` or `2`. An older Link that sends no tier reads as `1`.
+ * @property mode [LinkLoadMode.NORMAL] or [LinkLoadMode.BACKUP], never
+ *   anything else: an unknown mode, or none from an older Link, reads as
+ *   [LinkLoadMode.NORMAL].
+ * @property tier `1` or `2`, never anything else: an unknown tier, or none
+ *   from an older Link, reads as `1`.
  */
 public class LinkLoad(
     public val mode: String,

@@ -106,8 +106,11 @@ server-side.
 
 Newer Link builds also send these fields. Each is `null` when Link did not send
 it: an older Link sends none of them, and a session the SDK closed itself (Back
-before Link loaded, `LinkHandle.close()` timing out) has only `status`. A field
-of the wrong type is dropped, never thrown.
+before Link loaded, a second Back within 2 s after Link loaded,
+`LinkHandle.close()` timing out) has only `status`. The SDK can close that way
+in the middle of a transfer, so a `null` `outcome` does not mean nothing
+happened: check your backend or webhooks. A field of the wrong type is dropped,
+never thrown.
 
 | Field | Type | Notes |
 | --- | --- | --- |
@@ -116,7 +119,7 @@ of the wrong type is dropped, never thrown.
 | `step` | `String?` | The last Link screen, e.g. `"preview.submittingWallet"`. For support and analytics. |
 | `failureReason` | `String?` | `"USER_CLOSED"` on `canceled`. On `failed`, a code such as `"SESSION_EXPIRED"` or `"RAMP.KYC_REQUIRED"`, or `null` when Link has no code. Never set on `pending` or a success. |
 | `transferId` | `String?` | The session's transfer, when there is one to point at. On `pending`, the transfer whose result is unknown. |
-| `verifyResult` | `LinkVerifyResult?` | Verify flow only: `address`, `message`, `signedMessageHash` (the wallet's signature), `timeStamp` (epoch ms) and `isVerified` (always `true`). Not always sent: a proof already on file has no message or signature. `toString()` hides the address, message and signature. |
+| `verifyResult` | `LinkVerifyResult?` | Verify flow only: `address`, `message`, `signedMessageHash` (the wallet's signature), `timeStamp` (epoch ms, when Link saw the proof verified, not when it was signed) and `isVerified` (always `true`). Not always sent: a proof already on file has no message or signature. `toString()` hides the address, message and signature. |
 
 `outcome`, `flow` and `failureReason` are plain `String`s, not enums: Link may
 add values at any time, and an unknown value is passed through unchanged.
@@ -151,9 +154,10 @@ val linkLauncher = registerForActivityResult(
 ```
 
 `onLoad` is called once per session, on the main thread, when Link reports it
-has loaded. `load.mode` is `LinkLoadMode.NORMAL` or `LinkLoadMode.BACKUP` (a
-`String`); `load.tier` is `1` or `2`. Link sends `normal` / `1` today; an older
-Link that sends no values reads as `normal` / `1`. It is not called when the
+has loaded. `load.mode` is always `LinkLoadMode.NORMAL` or `LinkLoadMode.BACKUP`,
+and `load.tier` is always `1` or `2`: any other mode reads as `normal` and any
+other tier as `1`, like the other Mesh SDKs. Link sends `normal` / `1` today; an
+older Link that sends no values reads as `normal` / `1`. It is not called when the
 session ends before Link loads. Link is in front when it fires, so update state,
 not fragments or dialogs. If your Activity is destroyed while Link is open
 (including a configuration change), `onLoad` is dropped: the SDK never calls the
@@ -213,8 +217,8 @@ The SDK follows [Semantic Versioning](https://semver.org). From 1.0.0, breaking
 changes to the public API ship only in a new major version. Minor releases may add
 options to `LinkOptions` and new values to `LinkErrorCode`, `LinkExitStatus`,
 `LinkEnvironment` and `LinkTheme`, so give a `when` over any of them an `else` branch.
-`outcome`, `flow`, `failureReason` and `LinkLoad.mode` are strings and may get new
-values at any time.
+`outcome`, `flow` and `failureReason` are strings and may get new values at any
+time. `LinkLoad.mode` may get a new value in a minor release.
 
 ## License
 
