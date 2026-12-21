@@ -38,8 +38,11 @@ public sealed interface LinkResult : Parcelable {
      *
      * Every field but [status] is `null` when Link did not send it: an older
      * Link sends none of them, and a session the SDK closed itself (Back before
-     * Link loaded, [LinkHandle.close] timing out) has only [status]. A field of
-     * the wrong type is dropped (read as `null`), never thrown.
+     * Link loaded, a second Back within 2 s of the Back that asked Link to
+     * close, [LinkHandle.close] timing out) has only [status]. The SDK can close
+     * that way in the middle of a transfer, so a `null` [outcome] does not mean
+     * nothing happened: check your backend or webhooks. A field of the wrong
+     * type is dropped (read as `null`), never thrown.
      *
      * For driving the UI only, never proof of payment: never credit funds from
      * this result. Use Mesh webhooks.

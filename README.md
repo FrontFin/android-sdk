@@ -106,11 +106,11 @@ server-side.
 
 Newer Link builds also send these fields. Each is `null` when Link did not send
 it: an older Link sends none of them, and a session the SDK closed itself (Back
-before Link loaded, a second Back within 2 s after Link loaded,
-`LinkHandle.close()` timing out) has only `status`. The SDK can close that way
-in the middle of a transfer, so a `null` `outcome` does not mean nothing
-happened: check your backend or webhooks. A field of the wrong type is dropped,
-never thrown.
+before Link loaded, a second Back within 2 s of the Back that asked Link to
+close, `LinkHandle.close()` timing out) has only `status`. The SDK can close
+that way in the middle of a transfer, so a `null` `outcome` does not mean
+nothing happened: check your backend or webhooks. A field of the wrong type is
+dropped, never thrown.
 
 | Field | Type | Notes |
 | --- | --- | --- |
