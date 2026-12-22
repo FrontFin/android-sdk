@@ -22,7 +22,7 @@ defaults:
 jobs:
   checks:
     runs-on: ubuntu-latest
-    timeout-minutes: 20
+    timeout-minutes: 10
     steps:
       - name: Checkout 🛎️
         uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
@@ -56,21 +56,6 @@ jobs:
 
       - name: Assemble release AAR 📦
         run: ./gradlew link:assembleRelease
-
-      # TEMP (to remove before merge): checks the hook is only in instrumentedTest.
-      - name: TEMP verify request hook placement
-        run: |
-          ./gradlew link:assembleDebug link:assembleInstrumentedTest link:assembleAndroidTest :example:assembleDebug
-          ls link/build/outputs/aar
-          for v in release debug instrumentedTest; do
-            d=$(mktemp -d)
-            unzip -q "link/build/outputs/aar/link-$v.aar" classes.jar -d "$d"
-            echo "== $v"
-            javap -p -classpath "$d/classes.jar" com.meshpay.link.internal.LinkRequestHook | tee "$d/out.txt"
-            if grep -q interceptor "$d/out.txt"; then has=yes; else has=no; fi
-            if [ "$v" = instrumentedTest ]; then want=yes; else want=no; fi
-            [ "$has" = "$want" ] || { echo "::error::$v: interceptor present=$has, want $want"; exit 1; }
-          done
 
   # The bridge in a real WebView (link/src/androidTest): a stub Link page posts
   # Link's messages through WebViewCompat.addWebMessageListener. One API level,
@@ -116,7 +101,7 @@ jobs:
         run: ./gradlew link:assembleAndroidTest
 
       - name: Wait for the emulator to boot ⏳
-        timeout-minutes: 20
+        timeout-minutes: 10
         run: |
           adb wait-for-device
           until [ "$(adb shell getprop sys.boot_completed | tr -d '\r')" = "1" ]; do sleep 2; done
