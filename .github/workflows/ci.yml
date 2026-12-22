@@ -98,7 +98,7 @@ jobs:
 
       # Build while the emulator boots.
       - name: Build test APKs 📦
-        run: ./gradlew link:assembleDebugAndroidTest
+        run: ./gradlew link:assembleAndroidTest
 
       - name: Wait for the emulator to boot ⏳
         timeout-minutes: 10

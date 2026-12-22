@@ -6,9 +6,9 @@ import java.io.ByteArrayInputStream
 
 /**
  * Serves stub pages to the Link WebView instead of the network, through
- * [LinkRequestHook] (debug builds only). The WebView treats them as real pages
- * of their URL's origin, so a page at [LINK_ORIGIN] gets the SDK's `JSBridge`
- * exactly as hosted Link does, and no token or network is needed.
+ * [LinkRequestHook] (instrumentedTest build type only). The WebView treats them
+ * as real pages of their URL's origin, so a page at [LINK_ORIGIN] gets the SDK's
+ * `JSBridge` exactly as hosted Link does, and no token or network is needed.
  */
 internal object StubLink {
     /** The origin `LinkConfiguration` without an environment loads (production). */
