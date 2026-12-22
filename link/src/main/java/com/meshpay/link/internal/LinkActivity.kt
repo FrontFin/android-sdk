@@ -346,6 +346,12 @@ internal class LinkActivity : ComponentActivity() {
 
     private val linkWebViewClient =
         object : WebViewClient() {
+            // Always `null` (the network) outside the instrumentedTest build type; see LinkRequestHook.
+            override fun shouldInterceptRequest(
+                view: WebView,
+                request: WebResourceRequest,
+            ): WebResourceResponse? = LinkRequestHook.intercept(request)
+
             override fun shouldOverrideUrlLoading(
                 view: WebView,
                 request: WebResourceRequest,
