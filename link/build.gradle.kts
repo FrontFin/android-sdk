@@ -93,6 +93,8 @@ val coverageExclusions =
         // parser, origin helpers) carries the ratchet.
         "**/internal/LinkActivity*.*",
         "**/internal/ExternalLauncher*.*",
+        // Debug-only test hook for the instrumented tests (no-op in release).
+        "**/internal/LinkRequestHook*.*",
         // Public data/enum models are @Parcelize and data-class boilerplate: their
         // generated writeToParcel/CREATOR/equals/hashCode cannot be exercised by
         // JVM unit tests (Robolectric's Parcel shadow does not marshal custom
