@@ -33,7 +33,16 @@ class LinkContractTest {
     @Test
     @Config(sdk = [24, 33, 35])
     fun `result and configuration survive the Intent crossing a process boundary`() {
-        val exit = LinkResult.Exit(LinkExitStatus.SUCCESS)
+        val exit =
+            LinkResult.Exit(
+                LinkExitStatus.SUCCESS,
+                LinkExitOutcome.VERIFIED,
+                LinkFlow.VERIFY,
+                "done",
+                null,
+                "tr-1",
+                LinkVerifyResult("0xabc", "m", "0xsig", 1L, true),
+            )
         val error = LinkResult.Error(LinkError(LinkErrorCode.LOAD_TIMEOUT, "timeout"))
         assertEquals(
             exit,

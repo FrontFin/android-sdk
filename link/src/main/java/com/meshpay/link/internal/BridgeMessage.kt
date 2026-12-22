@@ -1,6 +1,7 @@
 package com.meshpay.link.internal
 
-import com.meshpay.link.LinkExitStatus
+import com.meshpay.link.LinkLoad
+import com.meshpay.link.LinkResult
 import org.json.JSONException
 import org.json.JSONObject
 
@@ -10,9 +11,9 @@ import org.json.JSONObject
  * because their payloads carry user data and broker credentials.
  */
 internal sealed interface LinkMessage {
-    data class Close(val status: LinkExitStatus) : LinkMessage
+    data class Close(val exit: LinkResult.Exit) : LinkMessage
 
-    data object Loaded : LinkMessage
+    data class Loaded(val load: LinkLoad) : LinkMessage
 }
 
 /**
@@ -28,15 +29,8 @@ internal fun parseLinkMessage(data: String?): LinkMessage? {
             return null
         }
     return when (message.optString("type")) {
-        "close" -> {
-            // Older Link builds post `close` with no payload. Only an explicit
-            // `success` counts, so `success` is never reported unless Link says so.
-            val status = message.optJSONObject("payload")?.optString("status")
-            val exitStatus = if (status == "success") LinkExitStatus.SUCCESS else LinkExitStatus.CANCELED
-            LinkMessage.Close(exitStatus)
-        }
-
-        "loaded" -> LinkMessage.Loaded
+        "close" -> LinkMessage.Close(parseExitPayload(message.optJSONObject("payload")))
+        "loaded" -> LinkMessage.Loaded(parseLoadPayload(message.optJSONObject("payload")))
         else -> null
     }
 }

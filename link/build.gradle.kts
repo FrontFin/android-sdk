@@ -27,10 +27,22 @@ android {
         buildConfig = true
     }
 
+    // connectedAndroidTest builds and runs this build type, the only one with the real hook.
+    testBuildType = "instrumentedTest"
+
     buildTypes {
         release {
             isMinifyEnabled = false
         }
+        create("instrumentedTest") {
+            initWith(getByName("debug"))
+        }
+    }
+
+    sourceSets {
+        // The no-op LinkRequestHook, shared by debug and release.
+        getByName("debug").java.srcDir("src/noRequestHook/java")
+        getByName("release").java.srcDir("src/noRequestHook/java")
     }
 
     compileOptions {
@@ -73,6 +85,8 @@ dependencies {
     testImplementation(libs.robolectric)
     testImplementation(libs.androidx.test.core)
 
+    androidTestImplementation(libs.androidx.test.core)
+    androidTestImplementation(libs.androidx.test.runner)
     androidTestImplementation(libs.androidx.test.ext.junit)
     androidTestImplementation(libs.androidx.test.espresso.core)
 }
@@ -91,6 +105,8 @@ val coverageExclusions =
         // parser, origin helpers) carries the ratchet.
         "**/internal/LinkActivity*.*",
         "**/internal/ExternalLauncher*.*",
+        // Test-only hook (no-op outside the instrumentedTest build type).
+        "**/internal/LinkRequestHook*.*",
         // Public data/enum models are @Parcelize and data-class boilerplate: their
         // generated writeToParcel/CREATOR/equals/hashCode cannot be exercised by
         // JVM unit tests (Robolectric's Parcel shadow does not marshal custom

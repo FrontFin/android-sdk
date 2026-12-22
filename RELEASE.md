@@ -57,7 +57,7 @@ dependency or plugin), refresh the locks and the checksums in **one**
 invocation, with an empty Gradle home, and commit both with the change:
 
 ```bash
-GRADLE_USER_HOME=$(mktemp -d) ./gradlew --write-locks --write-verification-metadata sha256 dependencies buildEnvironment :link:dependencies :link:buildEnvironment :example:dependencies :example:buildEnvironment link:ktlintCheck link:detekt link:apiCheck link:lintRelease link:jacocoCoverageVerification link:assembleRelease link:assembleDebugAndroidTest :example:assembleDebug link:publishToMavenLocal -PRELEASE_SIGNING_ENABLED=false
+GRADLE_USER_HOME=$(mktemp -d) ./gradlew --write-locks --write-verification-metadata sha256 dependencies buildEnvironment :link:dependencies :link:buildEnvironment :example:dependencies :example:buildEnvironment link:ktlintCheck link:detekt link:apiCheck link:lintRelease link:jacocoCoverageVerification link:assembleRelease link:assembleAndroidTest :example:assembleDebug link:publishToMavenLocal -PRELEASE_SIGNING_ENABLED=false
 ```
 
 Then check the result with neither write flag, as CI does:
