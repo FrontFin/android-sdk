@@ -2,9 +2,7 @@ package com.meshpay.android.example
 
 import android.content.Intent
 import android.content.pm.ApplicationInfo
-import android.net.Uri
 import android.os.Bundle
-import android.util.Base64
 import android.webkit.WebView
 import androidx.activity.ComponentActivity
 import androidx.activity.compose.rememberLauncherForActivityResult
@@ -73,7 +71,7 @@ class MainActivity : ComponentActivity() {
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
         // Not after a recreation: the link was already handled by the first instance.
-        if (savedInstanceState == null) incoming = parseIncomingLink(intent?.data)
+        if (savedInstanceState == null) incoming = IncomingLink.parse(intent?.data)
         // The SDK leaves WebView remote debugging to the host app; enable it for debug builds.
         if ((applicationInfo.flags and ApplicationInfo.FLAG_DEBUGGABLE) != 0) WebView.setWebContentsDebuggingEnabled(true)
         setContent {
@@ -91,44 +89,8 @@ class MainActivity : ComponentActivity() {
 
     override fun onNewIntent(intent: Intent) {
         super.onNewIntent(intent)
-        parseIncomingLink(intent.data)?.let { incoming = it }
+        IncomingLink.parse(intent.data)?.let { incoming = it }
     }
-}
-
-/** What `mfs-android://link?token=…` carries, decoded from the link token. */
-private class IncomingLink(
-    val token: String,
-    val clientId: String,
-    val environment: LinkEnvironment?,
-)
-
-/**
- * Reads `mfs-android://link?token=<link token>`, as sent by the `mesh-token` CLI.
- * The link token is a base64-encoded Link URL,
- * `https://link.<env>.meshpay.com/?token=…&clientId=…`; a plain URL also works.
- * Returns `null` for any other link.
- */
-private fun parseIncomingLink(data: Uri?): IncomingLink? {
-    if (data?.host != "link") return null
-    val linkToken = data.getQueryParameter("token")?.trim().orEmpty()
-    if (linkToken.isEmpty()) return null
-    val linkUrl =
-        if (linkToken.startsWith("https://")) {
-            linkToken
-        } else {
-            runCatching { String(Base64.decode(linkToken, Base64.DEFAULT), Charsets.UTF_8) }.getOrNull()
-        } ?: return null
-    val url = Uri.parse(linkUrl)
-    val token = url.getQueryParameter("token")?.takeIf { it.isNotBlank() } ?: return null
-    val clientId = url.getQueryParameter("clientId").orEmpty()
-    val environment =
-        when (url.host) {
-            "link.meshpay.com" -> LinkEnvironment.PROD
-            "link.sbx.meshpay.com" -> LinkEnvironment.SBX
-            "link.dev.meshpay.com" -> LinkEnvironment.DEV
-            else -> null
-        }
-    return IncomingLink(token, clientId, environment)
 }
 
 @OptIn(ExperimentalMaterial3Api::class)

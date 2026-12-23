@@ -21,7 +21,7 @@ class DeepLinkActivity : Activity() {
         super.onCreate(savedInstanceState)
         val data = intent.data
         when {
-            data?.host == LINK_HOST && !data.getQueryParameter("token").isNullOrBlank() ->
+            data?.host == IncomingLink.HOST && !data.getQueryParameter("token").isNullOrBlank() ->
                 startActivity(
                     Intent(this, MainActivity::class.java)
                         .setData(data)
@@ -31,9 +31,5 @@ class DeepLinkActivity : Activity() {
             isTaskRoot -> startActivity(Intent(this, MainActivity::class.java))
         }
         finish()
-    }
-
-    private companion object {
-        const val LINK_HOST = "link"
     }
 }
