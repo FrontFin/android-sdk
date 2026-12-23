@@ -1,5 +1,19 @@
 // Root build file. Plugins are declared here with `apply false` and applied in
 // the module build files, so versions live in one place (gradle/libs.versions.toml).
+
+// The root plugin classpath (every plugin below) is resolved before `allprojects`
+// runs, so its lock is activated here; see the dependency locking note further down.
+// A buildscript has its own lock mode: the project-level STRICT below doesn't reach
+// it, and without STRICT a missing buildscript-gradle.lockfile is silently accepted.
+buildscript {
+    configurations.classpath {
+        resolutionStrategy.activateDependencyLocking()
+    }
+    dependencyLocking {
+        lockMode.set(LockMode.STRICT)
+    }
+}
+
 plugins {
     alias(libs.plugins.android.library) apply false
     alias(libs.plugins.android.application) apply false
@@ -13,6 +27,41 @@ plugins {
     // `apiCheck` (part of `check`, run in CI) fails on any change to it. A change to
     // that file in a PR is a public API change and must be deliberate.
     alias(libs.plugins.binary.compatibility.validator)
+}
+
+// Dependency locking: every resolved configuration, including each project's
+// plugin classpath, must match the committed lockfiles (gradle.lockfile and
+// buildscript-gradle.lockfile). STRICT fails the build on any drift and on a
+// configuration that has no lock state, so CI and the Maven Central publish only
+// build what was reviewed. Artifact checksums are pinned separately in
+// gradle/verification-metadata.xml. To change a dependency or plugin version,
+// see "Updating dependencies" in RELEASE.md.
+// Each module's plugin classpath, STRICT too. Not in `allprojects`: the root's
+// classpath is already resolved by then, and its lock mode can no longer change.
+subprojects {
+    buildscript {
+        configurations.classpath {
+            resolutionStrategy.activateDependencyLocking()
+        }
+        dependencyLocking {
+            lockMode.set(LockMode.STRICT)
+        }
+    }
+}
+
+allprojects {
+    dependencyLocking {
+        lockAllConfigurations()
+        lockMode.set(LockMode.STRICT)
+    }
+    // Kotlin's *DependenciesMetadata configurations exist only for IDE import and
+    // never feed a compiled or published artifact. In :example the one for
+    // `implementation` cannot resolve project(":link") at all (no matching
+    // variant), so it can have no lock state and STRICT would fail the
+    // `dependencies` report on it.
+    configurations
+        .matching { it.name.endsWith("DependenciesMetadata") }
+        .configureEach { resolutionStrategy.deactivateDependencyLocking() }
 }
 
 apiValidation {
