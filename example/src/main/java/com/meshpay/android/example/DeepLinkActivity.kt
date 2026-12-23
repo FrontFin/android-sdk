@@ -11,7 +11,8 @@ import android.os.Bundle
  *   [MainActivity] with the token, which fills in the form and opens Link. A Link
  *   session already open is closed first.
  * - Any other `mfs-android://…` link, e.g. a wallet or exchange app returning the
- *   user, only brings the app back: an open Link session resumes untouched.
+ *   user, only brings the app back: an open Link session resumes untouched. So
+ *   does a `link?token=…` whose token [IncomingLink.parse] rejects.
  *
  * `singleTask` places this Activity in the app's own task even when another app
  * opens the link, so finishing it reveals whatever was on top.
@@ -21,7 +22,8 @@ class DeepLinkActivity : Activity() {
         super.onCreate(savedInstanceState)
         val data = intent.data
         when {
-            data?.host == IncomingLink.HOST && !data.getQueryParameter("token").isNullOrBlank() ->
+            // Checked here, not only in MainActivity: CLEAR_TOP closes an open Link session.
+            IncomingLink.parse(data) != null ->
                 startActivity(
                     Intent(this, MainActivity::class.java)
                         .setData(data)

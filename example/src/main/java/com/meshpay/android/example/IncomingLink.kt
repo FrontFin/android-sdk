@@ -25,6 +25,8 @@ internal class IncomingLink(
             val linkToken = data.getQueryParameter("token")?.trim().orEmpty()
             if (linkToken.isEmpty()) return null
             val url = Uri.parse(decodeLinkUrl(linkToken) ?: return null)
+            // Base64 can decode to an opaque URI (`mailto:…`), whose getQueryParameter throws.
+            if (url.scheme != "https" || url.isOpaque) return null
             val token = url.getQueryParameter("token")?.takeIf { it.isNotBlank() } ?: return null
             return IncomingLink(
                 token = token,
