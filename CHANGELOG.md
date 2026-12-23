@@ -4,6 +4,12 @@ All notable changes to the Mesh Link Android SDK are documented here.
 Format follows [Keep a Changelog](https://keepachangelog.com/en/1.0.0/).
 This project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
+## 1.1.0
+
+### Added
+- `LinkResult.Exit` now says how the session ended (`outcome`), why it failed (`failureReason`) and which transfer it made (`transferId`), plus a few more details.
+- `LinkContract(onLoad)` tells you when Link has loaded.
+
 ## 1.0.1
 
 ### Changed

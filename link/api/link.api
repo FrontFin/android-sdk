@@ -22,6 +22,7 @@ public final class com/meshpay/link/LinkConfiguration$Creator : android/os/Parce
 
 public final class com/meshpay/link/LinkContract : androidx/activity/result/contract/ActivityResultContract {
 	public fun <init> ()V
+	public fun <init> (Lkotlin/jvm/functions/Function1;)V
 	public fun createIntent (Landroid/content/Context;Lcom/meshpay/link/LinkConfiguration;)Landroid/content/Intent;
 	public synthetic fun createIntent (Landroid/content/Context;Ljava/lang/Object;)Landroid/content/Intent;
 	public fun parseResult (ILandroid/content/Intent;)Lcom/meshpay/link/LinkResult;
@@ -67,6 +68,16 @@ public final class com/meshpay/link/LinkErrorCode : java/lang/Enum {
 	public static fun values ()[Lcom/meshpay/link/LinkErrorCode;
 }
 
+public final class com/meshpay/link/LinkExitOutcome {
+	public static final field CANCELED Ljava/lang/String;
+	public static final field FAILED Ljava/lang/String;
+	public static final field INSTANCE Lcom/meshpay/link/LinkExitOutcome;
+	public static final field PENDING Ljava/lang/String;
+	public static final field SUCCEEDED Ljava/lang/String;
+	public static final field VERIFIED Ljava/lang/String;
+	public static final field WITHDRAWAL_REQUESTED Ljava/lang/String;
+}
+
 public final class com/meshpay/link/LinkExitStatus : java/lang/Enum {
 	public static final field CANCELED Lcom/meshpay/link/LinkExitStatus;
 	public static final field SUCCESS Lcom/meshpay/link/LinkExitStatus;
@@ -76,9 +87,31 @@ public final class com/meshpay/link/LinkExitStatus : java/lang/Enum {
 	public static fun values ()[Lcom/meshpay/link/LinkExitStatus;
 }
 
+public final class com/meshpay/link/LinkFlow {
+	public static final field DEPOSIT Ljava/lang/String;
+	public static final field INSTANCE Lcom/meshpay/link/LinkFlow;
+	public static final field READ_ONLY Ljava/lang/String;
+	public static final field VERIFY Ljava/lang/String;
+	public static final field WITHDRAWAL Ljava/lang/String;
+}
+
 public final class com/meshpay/link/LinkHandle {
 	public static final field INSTANCE Lcom/meshpay/link/LinkHandle;
 	public final fun close ()V
+}
+
+public final class com/meshpay/link/LinkLoad {
+	public fun equals (Ljava/lang/Object;)Z
+	public final fun getMode ()Ljava/lang/String;
+	public final fun getTier ()I
+	public fun hashCode ()I
+	public fun toString ()Ljava/lang/String;
+}
+
+public final class com/meshpay/link/LinkLoadMode {
+	public static final field BACKUP Ljava/lang/String;
+	public static final field INSTANCE Lcom/meshpay/link/LinkLoadMode;
+	public static final field NORMAL Ljava/lang/String;
 }
 
 public final class com/meshpay/link/LinkOptions : android/os/Parcelable {
@@ -143,7 +176,13 @@ public final class com/meshpay/link/LinkResult$Exit : com/meshpay/link/LinkResul
 	public fun <init> (Lcom/meshpay/link/LinkExitStatus;)V
 	public final fun describeContents ()I
 	public fun equals (Ljava/lang/Object;)Z
+	public final fun getFailureReason ()Ljava/lang/String;
+	public final fun getFlow ()Ljava/lang/String;
+	public final fun getOutcome ()Ljava/lang/String;
 	public final fun getStatus ()Lcom/meshpay/link/LinkExitStatus;
+	public final fun getStep ()Ljava/lang/String;
+	public final fun getTransferId ()Ljava/lang/String;
+	public final fun getVerifyResult ()Lcom/meshpay/link/LinkVerifyResult;
 	public fun hashCode ()I
 	public fun toString ()Ljava/lang/String;
 	public final fun writeToParcel (Landroid/os/Parcel;I)V
@@ -169,5 +208,27 @@ public final class com/meshpay/link/LinkTheme : java/lang/Enum {
 	public static fun getEntries ()Lkotlin/enums/EnumEntries;
 	public static fun valueOf (Ljava/lang/String;)Lcom/meshpay/link/LinkTheme;
 	public static fun values ()[Lcom/meshpay/link/LinkTheme;
+}
+
+public final class com/meshpay/link/LinkVerifyResult : android/os/Parcelable {
+	public static final field CREATOR Landroid/os/Parcelable$Creator;
+	public final fun describeContents ()I
+	public fun equals (Ljava/lang/Object;)Z
+	public final fun getAddress ()Ljava/lang/String;
+	public final fun getMessage ()Ljava/lang/String;
+	public final fun getSignedMessageHash ()Ljava/lang/String;
+	public final fun getTimeStamp ()J
+	public fun hashCode ()I
+	public final fun isVerified ()Z
+	public fun toString ()Ljava/lang/String;
+	public final fun writeToParcel (Landroid/os/Parcel;I)V
+}
+
+public final class com/meshpay/link/LinkVerifyResult$Creator : android/os/Parcelable$Creator {
+	public fun <init> ()V
+	public final fun createFromParcel (Landroid/os/Parcel;)Lcom/meshpay/link/LinkVerifyResult;
+	public synthetic fun createFromParcel (Landroid/os/Parcel;)Ljava/lang/Object;
+	public final fun newArray (I)[Lcom/meshpay/link/LinkVerifyResult;
+	public synthetic fun newArray (I)[Ljava/lang/Object;
 }
 
