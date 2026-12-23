@@ -1,5 +1,6 @@
 package com.meshpay.android.example
 
+import android.content.Intent
 import android.content.pm.ApplicationInfo
 import android.os.Bundle
 import android.webkit.WebView
@@ -30,6 +31,7 @@ import androidx.compose.material3.Scaffold
 import androidx.compose.material3.Text
 import androidx.compose.material3.darkColorScheme
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
@@ -65,8 +67,13 @@ private val Surface = Color(0xFF1B1A1A)
  * token are non-blank.
  */
 class MainActivity : ComponentActivity() {
+    /** A link token from `mfs-android://link?token=…`, waiting to be opened. */
+    private var incoming by mutableStateOf<IncomingLink?>(null)
+
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
+        // Not after a recreation: the link was already handled by the first instance.
+        if (savedInstanceState == null) incoming = IncomingLink.parse(intent?.data)
         // The SDK leaves WebView remote debugging to the host app; enable it for debug builds.
         if ((applicationInfo.flags and ApplicationInfo.FLAG_DEBUGGABLE) != 0) WebView.setWebContentsDebuggingEnabled(true)
         setContent {
@@ -77,15 +84,23 @@ class MainActivity : ComponentActivity() {
                     surface = Surface,
                 ),
             ) {
-                LinkDemoScreen()
+                LinkDemoScreen(incoming = incoming, onIncomingHandled = { incoming = null })
             }
         }
+    }
+
+    override fun onNewIntent(intent: Intent) {
+        super.onNewIntent(intent)
+        IncomingLink.parse(intent.data)?.let { incoming = it }
     }
 }
 
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
-private fun LinkDemoScreen() {
+private fun LinkDemoScreen(
+    incoming: IncomingLink?,
+    onIncomingHandled: () -> Unit,
+) {
     var clientId by remember { mutableStateOf("") }
     var token by remember { mutableStateOf("") }
     var environment by remember { mutableStateOf<LinkEnvironment?>(null) }
@@ -97,6 +112,34 @@ private fun LinkDemoScreen() {
     var load by remember { mutableStateOf<LinkLoad?>(null) }
 
     val launcher = rememberLauncherForActivityResult(LinkContract(onLoad = { load = it })) { result = it }
+
+    fun openLink() {
+        result = null
+        load = null
+        launcher.launch(
+            LinkConfiguration(
+                token = token.trim(),
+                clientId = clientId.trim(),
+                options = LinkOptions {
+                    environment(environment) // null defaults to PROD
+                    theme(theme)
+                    language(language.trim().ifBlank { null })
+                    integrationId(integrationId.trim().ifBlank { null })
+                    displayFiatCurrency(fiat.trim().ifBlank { null })
+                },
+            ),
+        )
+    }
+
+    // A token sent by deep link fills in the form and opens Link straight away.
+    LaunchedEffect(incoming) {
+        val link = incoming ?: return@LaunchedEffect
+        token = link.token
+        clientId = link.clientId
+        environment = link.environment
+        onIncomingHandled()
+        openLink()
+    }
 
     Scaffold(
         topBar = { CenterAlignedTopAppBar(title = { Text("Mesh Link Android") }) },
@@ -154,23 +197,7 @@ private fun LinkDemoScreen() {
             )
 
             Button(
-                onClick = {
-                    result = null
-                    load = null
-                    launcher.launch(
-                        LinkConfiguration(
-                            token = token.trim(),
-                            clientId = clientId.trim(),
-                            options = LinkOptions {
-                                environment(environment) // null defaults to PROD
-                                theme(theme)
-                                language(language.trim().ifBlank { null })
-                                integrationId(integrationId.trim().ifBlank { null })
-                                displayFiatCurrency(fiat.trim().ifBlank { null })
-                            },
-                        ),
-                    )
-                },
+                onClick = { openLink() },
                 modifier = Modifier.fillMaxWidth(),
                 colors = ButtonDefaults.buttonColors(
                     containerColor = Surface,
