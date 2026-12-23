@@ -29,6 +29,24 @@ jobs:
         with:
           fetch-depth: 0
 
+      # Fails when CHANGELOG.md has no `## X.Y.Z` line for meshpay-link in
+      # gradle/libs.versions.toml, so a version bump can't merge without its entry.
+      # release.yml checks the same before publishing; this catches it on the PR.
+      - name: Changelog entry 📋
+        env:
+          VERSIONS: gradle/libs.versions.toml
+        run: |
+          VERSION=$(grep -E '^meshpay-link\s*=' "$VERSIONS" | sed -E 's/.*"([^"]+)".*/\1/')
+          if [[ -z "$VERSION" ]]; then
+            echo "::error file=${VERSIONS}::No meshpay-link version in ${VERSIONS}."
+            exit 1
+          fi
+          if ! grep -Fxq "## ${VERSION}" CHANGELOG.md; then
+            echo "::error file=CHANGELOG.md::No '## ${VERSION}' entry for meshpay-link in ${VERSIONS}. Run the bump-version skill or add the entry."
+            exit 1
+          fi
+          echo "CHANGELOG.md has an entry for ${VERSION} ✓"
+
       - name: Set up JDK 21 ☕
         uses: actions/setup-java@d1374f8ac74474200d16ef8ecee22c7ae7a51880 # v6.3.0
         with:
