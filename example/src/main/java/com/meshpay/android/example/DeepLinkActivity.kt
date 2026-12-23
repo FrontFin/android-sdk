@@ -21,9 +21,11 @@ class DeepLinkActivity : Activity() {
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
         val data = intent.data
+        // From Recents, Android replays the link that first started the app, with a spent token.
+        val fromRecents = (intent.flags and Intent.FLAG_ACTIVITY_LAUNCHED_FROM_HISTORY) != 0
         when {
             // Checked here, not only in MainActivity: CLEAR_TOP closes an open Link session.
-            IncomingLink.parse(data) != null ->
+            !fromRecents && IncomingLink.parse(data) != null ->
                 startActivity(
                     Intent(this, MainActivity::class.java)
                         .setData(data)

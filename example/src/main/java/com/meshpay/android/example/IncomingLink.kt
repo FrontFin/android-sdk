@@ -17,7 +17,7 @@ internal class IncomingLink(
         /**
          * Reads `mfs-android://link?token=<link token>`, as sent by the `mesh-token` CLI.
          * The link token is a base64-encoded Link URL,
-         * `https://link.<env>.meshpay.com/?token=…&clientId=…`; a plain URL also works.
+         * `https://link.<env>.meshpay.com/?token=…&clientId=…`; a percent-encoded plain URL also works.
          * Returns `null` for any other link.
          */
         fun parse(data: Uri?): IncomingLink? {
@@ -30,8 +30,8 @@ internal class IncomingLink(
             val token = url.getQueryParameter("token")?.takeIf { it.isNotBlank() } ?: return null
             return IncomingLink(
                 token = token,
-                clientId = url.getQueryParameter("clientId").orEmpty(),
-                environment = environmentFor(url.host),
+                clientId = url.getQueryParameter("clientId")?.takeIf { it.isNotBlank() } ?: return null,
+                environment = environmentFor(url.host) ?: return null,
             )
         }
 
