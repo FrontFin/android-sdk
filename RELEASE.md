@@ -41,7 +41,9 @@ what is committed:
   `settings-gradle.lockfile`, in the root and each module) pin every resolved
   version, transitive dependencies and the plugin classpath included. Locking is
   `STRICT`: a version that differs from the lock, or a configuration with no
-  lock state, fails the build.
+  lock state, fails the build. AGP resolves some tools through detached
+  configurations, which Gradle can't lock (Dokka 1.4.32 for the Javadoc jar,
+  the `aapt2` binary): only their checksums cover them.
 - **`gradle/verification-metadata.xml`** pins the sha256 of every artifact and
   POM. An artifact with a missing or different checksum fails the build. Its
   only exception is `*-sources.jar` / `*-javadoc.jar`, trusted so Android Studio
@@ -63,7 +65,7 @@ GRADLE_USER_HOME=$(mktemp -d) ./gradlew --write-locks --write-verification-metad
 Then check the result with neither write flag, as CI does:
 
 ```bash
-./gradlew link:ktlintCheck link:detekt link:apiCheck link:lintRelease link:jacocoCoverageVerification link:assembleRelease link:dependencies
+./gradlew link:ktlintCheck link:detekt link:apiCheck link:lintRelease link:jacocoCoverageVerification link:assembleRelease link:dependencies :example:assembleDebug link:publishToMavenLocal -PRELEASE_SIGNING_ENABLED=false
 ```
 
 Why it is shaped this way:

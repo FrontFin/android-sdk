@@ -3,9 +3,14 @@
 
 // The root plugin classpath (every plugin below) is resolved before `allprojects`
 // runs, so its lock is activated here; see the dependency locking note further down.
+// A buildscript has its own lock mode: the project-level STRICT below doesn't reach
+// it, and without STRICT a missing buildscript-gradle.lockfile is silently accepted.
 buildscript {
     configurations.classpath {
         resolutionStrategy.activateDependencyLocking()
+    }
+    dependencyLocking {
+        lockMode.set(LockMode.STRICT)
     }
 }
 
@@ -31,12 +36,20 @@ plugins {
 // build what was reviewed. Artifact checksums are pinned separately in
 // gradle/verification-metadata.xml. To change a dependency or plugin version,
 // see "Updating dependencies" in RELEASE.md.
-allprojects {
+// Each module's plugin classpath, STRICT too. Not in `allprojects`: the root's
+// classpath is already resolved by then, and its lock mode can no longer change.
+subprojects {
     buildscript {
         configurations.classpath {
             resolutionStrategy.activateDependencyLocking()
         }
+        dependencyLocking {
+            lockMode.set(LockMode.STRICT)
+        }
     }
+}
+
+allprojects {
     dependencyLocking {
         lockAllConfigurations()
         lockMode.set(LockMode.STRICT)

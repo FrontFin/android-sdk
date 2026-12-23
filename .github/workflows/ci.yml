@@ -75,6 +75,12 @@ jobs:
       - name: Assemble release AAR 📦
         run: ./gradlew link:assembleRelease
 
+      # What only the Maven Central publish builds (the Javadoc jar, through Dokka,
+      # the sources jar and the POM) and the sample app, unsigned: a lock or a
+      # checksum they miss fails this PR, not the approved publish or `main`.
+      - name: Publish locally + build the example app 📦
+        run: ./gradlew link:publishToMavenLocal :example:assembleDebug -PRELEASE_SIGNING_ENABLED=false
+
       # The build above resolves only what the committed lockfiles allow (STRICT
       # dependency locking) and only artifacts whose sha256 matches
       # gradle/verification-metadata.xml. Keep a record of exactly that: the

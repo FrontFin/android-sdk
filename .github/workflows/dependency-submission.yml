@@ -49,10 +49,14 @@ jobs:
       # later -D in additional-arguments overrides the action's.
       # Kotlin's *DependenciesMetadata configurations are IDE-only and unlocked
       # (see build.gradle.kts); one of them cannot resolve project(":link").
+      # The default task only visits named configurations. javaDocReleaseGeneration
+      # also resolves Dokka, which the publish runs through a detached
+      # configuration, so Dependabot covers it too.
       - name: Generate dependency graph 🕸️
         uses: gradle/actions/dependency-submission@0723195856401067f7a2779048b490ace7a47d7c # v5.0.2
         with:
           dependency-graph: generate-and-upload
+          dependency-resolution-task: ':ForceDependencyResolutionPlugin_resolveAllDependencies :link:javaDocReleaseGeneration'
           validate-wrappers: true
           additional-arguments: -Dorg.gradle.dependency.verification=strict
           dependency-graph-exclude-configurations: '.*DependenciesMetadata'
