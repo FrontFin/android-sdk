@@ -38,6 +38,14 @@ jobs:
       previous_tag: ${{ steps.version_check.outputs.previous_tag }}
 
     steps:
+      # Records every outbound connection the job makes (SR-16). Must stay the first
+      # step: it sees nothing that ran before it. Audit only logs; the publish job
+      # moves to `block` once a real publish has recorded the endpoints it needs.
+      - name: Harden runner 🔒
+        uses: step-security/harden-runner@2729a7c62761011636927c1fdd6ae297c79cf96c # v2.24.1
+        with:
+          egress-policy: audit
+
       # Only tag names and HEAD's files are needed, not history: a shallow clone
       # with tags gives `git tag -l` the same answer as a full one.
       - name: Checkout 🛎️
@@ -130,6 +138,11 @@ jobs:
       contents: read
 
     steps:
+      - name: Harden runner 🔒
+        uses: step-security/harden-runner@2729a7c62761011636927c1fdd6ae297c79cf96c # v2.24.1
+        with:
+          egress-policy: audit
+
       - name: Checkout 🛎️
         uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
 
@@ -185,6 +198,11 @@ jobs:
       PREV_TAG: ${{ needs.check-version.outputs.previous_tag }}
 
     steps:
+      - name: Harden runner 🔒
+        uses: step-security/harden-runner@2729a7c62761011636927c1fdd6ae297c79cf96c # v2.24.1
+        with:
+          egress-policy: audit
+
       # Shallow is enough: this job only reads CHANGELOG.md, and gh needs just the
       # .git remote. --target and the compare URL resolve on GitHub's side.
       - name: Checkout 🛎️
@@ -233,6 +251,11 @@ jobs:
     # token. Grant nothing.
     permissions: {}
     steps:
+      - name: Harden runner 🔒
+        uses: step-security/harden-runner@2729a7c62761011636927c1fdd6ae297c79cf96c # v2.24.1
+        with:
+          egress-policy: audit
+
       - name: Build the Slack message
         id: message
         # Composes the full message (success OR failure) so the post step below

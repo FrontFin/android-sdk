@@ -24,6 +24,14 @@ jobs:
     runs-on: ubuntu-latest
     timeout-minutes: 10
     steps:
+      # Records every outbound connection the job makes (SR-16). Must stay the first
+      # step: it sees nothing that ran before it. Audit only logs; the publish job
+      # moves to `block` once a real publish has recorded the endpoints it needs.
+      - name: Harden runner 🔒
+        uses: step-security/harden-runner@2729a7c62761011636927c1fdd6ae297c79cf96c # v2.24.1
+        with:
+          egress-policy: audit
+
       - name: Checkout 🛎️
         uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
@@ -113,6 +121,11 @@ jobs:
     env:
       SYSTEM_IMAGE: system-images;android-34;google_apis;x86_64
     steps:
+      - name: Harden runner 🔒
+        uses: step-security/harden-runner@2729a7c62761011636927c1fdd6ae297c79cf96c # v2.24.1
+        with:
+          egress-policy: audit
+
       - name: Checkout 🛎️
         uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
 
