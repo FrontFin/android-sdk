@@ -22,8 +22,10 @@ On merge, [`release.yml`](.github/workflows/release.yml) does the rest:
   version → no release (ends green). Lower → fails (downgrade). Validates that
   `CHANGELOG.md` has the matching `## X.Y.Z` section.
 - `ci` — re-runs the full PR CI (`ci.yml`) on the release commit.
+- `notify-approval` — asks on Slack for the approval `publish` is waiting for.
 - `publish` — `./gradlew link:publishAndReleaseToMavenCentral` to the Central
-  Portal, signed in memory. Maven Central versions are immutable, so if the
+  Portal, signed in memory. Fails first if the version is already on Maven
+  Central. Maven Central versions are immutable, so if the
   GitHub release fails after publishing, use **Re-run failed jobs** (not all
   jobs) to create the tag and release without publishing again.
 - `release` — `gh release create X.Y.Z --target <release commit>` (this creates
@@ -130,6 +132,7 @@ Dependabot security alerts.
 | `RELEASE_SLACK_AUDIENCE` | variable | repository | Where the release post goes; unset = no post (flagged in the run summary) |
 | `RELEASE_SUCCESS_MENTION` | variable | repository | Optional space-separated Slack usergroup IDs (`S…`) pinged on success |
 | `RELEASE_FAILURE_MENTION` | variable | repository | Optional space-separated Slack usergroup IDs (`S…`) pinged on failure |
+| `RELEASE_APPROVAL_MENTION` | variable | repository | Optional space-separated Slack usergroup IDs (`S…`) pinged when a publish needs approval |
 
 Maven Central also requires the `com.meshpay` namespace to be verified on the
 Central Portal (a DNS TXT record on `meshpay.com`).

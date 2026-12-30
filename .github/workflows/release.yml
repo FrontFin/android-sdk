@@ -123,6 +123,65 @@ jobs:
       contents: read
     uses: ./.github/workflows/ci.yml
 
+  # Asks for the `maven-central` approval on Slack. `publish` has the same `needs`,
+  # so it starts waiting for a reviewer as this posts. Nothing depends on this job,
+  # and a Slack failure never turns the release red.
+  notify-approval:
+    name: Notify Slack — approval needed
+    needs: [check-version, ci]
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    # Main-only environment holding the Slack token.
+    environment: release-notify
+    permissions: {}
+    steps:
+      - name: Harden runner 🔒
+        uses: step-security/harden-runner@2729a7c62761011636927c1fdd6ae297c79cf96c # v2.24.1
+        with:
+          egress-policy: audit
+
+      - name: Ask for approval on Slack 🔔
+        id: post
+        if: ${{ vars.RELEASE_SLACK_AUDIENCE != '' }}
+        continue-on-error: true
+        env:
+          SLACK_TOKEN: ${{ secrets.GH_ACTIONS_SLACK_APP_TOKEN }}
+          CHANNEL: ${{ vars.RELEASE_SLACK_AUDIENCE }}
+          # Space-separated Slack usergroup IDs (S…) of the people who can approve.
+          # Optional — unset means no mention; malformed IDs are skipped.
+          APPROVAL_MENTION: ${{ vars.RELEASE_APPROVAL_MENTION }}
+          VERSION: ${{ needs.check-version.outputs.version }}
+          RUN_URL: ${{ github.server_url }}/${{ github.repository }}/actions/runs/${{ github.run_id }}
+        run: |
+          MESSAGE=":hourglass_flowing_sand: *Mesh Link Android SDK ${VERSION} needs approval to publish to Maven Central* — <${RUN_URL}|review the deployment>"
+          MENTIONS=""
+          for ID in $APPROVAL_MENTION; do
+            if [[ "$ID" =~ ^S[A-Z0-9]+$ ]]; then
+              MENTIONS="${MENTIONS:+${MENTIONS} }<!subteam^${ID}>"
+            fi
+          done
+          if [[ -n "$MENTIONS" ]]; then
+            MESSAGE="${MESSAGE}"$'\n'"${MENTIONS}"
+          fi
+          # As in `notify` below: jq escapes the message, and the token never reaches argv.
+          PAYLOAD=$(jq -nc --arg channel "$CHANNEL" --arg text "$MESSAGE" '{channel: $channel, text: $text}')
+          RESPONSE=$(curl -sS --fail-with-body --max-time 30 \
+            -H @<(printf 'Authorization: Bearer %s\n' "$SLACK_TOKEN") \
+            -H 'Content-Type: application/json; charset=utf-8' \
+            --data "$PAYLOAD" \
+            https://slack.com/api/chat.postMessage)
+          if [[ "$(jq -r '.ok' <<< "$RESPONSE")" != "true" ]]; then
+            echo "::error::Slack chat.postMessage failed: $(jq -r '.error // "unknown"' <<< "$RESPONSE")"
+            exit 1
+          fi
+
+      - name: Flag a missing approval post
+        if: ${{ always() && steps.post.outcome != 'success' }}
+        env:
+          OUTCOME: ${{ steps.post.outcome }}
+        run: |
+          echo "::warning::The approval request was not posted to Slack (outcome=${OUTCOME}). Ask a reviewer to approve the publish job."
+
   # Kept apart from CI so the Maven Central and signing secrets are never held
   # while the test and lint tasks run. The four secrets live only in the
   # `maven-central` environment (required reviewers, deployments limited to
@@ -142,6 +201,30 @@ jobs:
         uses: step-security/harden-runner@2729a7c62761011636927c1fdd6ae297c79cf96c # v2.24.1
         with:
           egress-policy: audit
+
+      # Maven Central versions are immutable, and publishing one again still ends
+      # green without replacing it. Checked here, after the approval wait, because
+      # another run may have published this version while this one was waiting.
+      # Anything but a clear "not found" fails.
+      - name: Check the version is not on Maven Central yet 🔎
+        env:
+          VERSION: ${{ needs.check-version.outputs.version }}
+        run: |
+          URL="https://repo.maven.apache.org/maven2/${GROUP_ID//.//}/${ARTIFACT_ID}/${VERSION}/${ARTIFACT_ID}-${VERSION}.pom"
+          STATUS=$(curl -sS --head -o /dev/null -w '%{http_code}' --max-time 20 --retry 3 --retry-connrefused "$URL" || true)
+          case "$STATUS" in
+            404)
+              echo "${GROUP_ID}:${ARTIFACT_ID}:${VERSION} is not on Maven Central yet ✓"
+              ;;
+            200)
+              echo "::error::${GROUP_ID}:${ARTIFACT_ID}:${VERSION} is already on Maven Central and can't be replaced. If its tag or GitHub release is missing, create it on the commit that was published; otherwise bump the version."
+              exit 1
+              ;;
+            *)
+              echo "::error::Could not check Maven Central for ${VERSION} (HTTP ${STATUS:-none}): ${URL}"
+              exit 1
+              ;;
+          esac
 
       - name: Checkout 🛎️
         uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
