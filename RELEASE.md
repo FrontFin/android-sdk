@@ -150,7 +150,7 @@ user token. Only the `publish` job can read it:
 - **User token, never the account password.** `MAVEN_USERNAME` /
   `MAVEN_PASSWORD` are the two halves of the Portal user token
   `android-sdk-release-token`.
-- **Rotation.** The token expires on **2027-02-17**. Before then, generate a
+- **Rotation.** The token expires on **2027-03-31**. Before then, generate a
   new token with an expiry at
   [central.sonatype.com/usertoken](https://central.sonatype.com/usertoken),
   replace both secrets in the `maven-central` environment, revoke the old
